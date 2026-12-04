@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AuthHashHandler } from "@/components/auth-hash-handler";
 
 export const metadata: Metadata = {
   title: { default: "LEAFS OS", template: "%s · LEAFS OS" },
@@ -20,7 +21,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
       </head>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <AuthHashHandler />
+        {children}
+      </body>
     </html>
   );
 }
