@@ -11,6 +11,9 @@ export const isPreview =
 
 export const isConfigured = Boolean(supabaseUrl && supabasePublishableKey);
 
-export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+/** Public address used in invitation links: explicit setting, else Vercel's production domain, else local. */
+export const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 
 export const companyEmailDomain = "leafs-underwear.com";
