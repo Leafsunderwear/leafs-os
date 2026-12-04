@@ -38,10 +38,14 @@ export async function sendMagicLink(_prev: MagicLinkState, form: FormData): Prom
   if (!email.success) return { sent: false, error: "Enter a valid email address." };
   if (!isConfigured) return { sent: false, error: "Login is not configured yet." };
   const supabase = await createClient();
-  await supabase.auth.signInWithOtp({
+  const { error } = await supabase.auth.signInWithOtp({
     email: email.data,
     options: { shouldCreateUser: false, emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(safeNext(form.get("next")))}` },
   });
-  // Same answer whether or not the address exists, so the form cannot be used to discover accounts.
+  // The mail service's hourly limit applies to everyone, so saying so reveals nothing about accounts.
+  if (error?.status === 429) {
+    return { sent: false, error: "Too many sign-in emails were sent in the last hour. Try again later." };
+  }
+  // Otherwise the same answer whether or not the address exists, so the form cannot be used to discover accounts.
   return { sent: true, error: "" };
 }
