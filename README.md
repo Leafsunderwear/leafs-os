@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LEAFS OS — Company Command Center
 
-## Getting Started
+Internal operating system of LEAFS. Next.js (App Router, TypeScript strict) on Supabase (Postgres + Auth, Frankfurt) and Vercel.
+Design direction B "Studio". Architecture, roadmap and decision log: see the architecture document (Claude Docs) and `docs/`.
 
-First, run the development server:
+## Status: Phase 1 (core application)
+
+| Area | State |
+| --- | --- |
+| App shell: icon rail (expandable), top bar, ⌘K command palette, light/dark, mobile bar | Built |
+| Sign-in: Google (hd = leafs-underwear.com) and magic link for invited people | Built, needs Supabase + Google OAuth configured |
+| Invitations, roles per department, activate/deactivate, audit log | Built |
+| Personal dashboard: today, overdue, this week, inbox, activity | Built on real data |
+| My tasks: personal tasks, due dates, priority, done | Built (projects and views come in phase 2) |
+| Calendar, Command Center figures, all department modules | Honest "Coming in phase X" pages, no mock screens |
+
+## Security model
+
+- Every table has Row Level Security. Access is decided in SQL (`app.has_permission`, `app.can_read_task`, …), not in the interface.
+- Roles are bundles of permissions; a role given with a department applies only there. `*` = Super Admin.
+- Freelancers see only tasks assigned to them and the people they work with.
+- Deactivation removes access at once (every policy checks `app.is_active_user()`) and blocks new sign-ins.
+- The last active Super Admin cannot be removed or deactivated. Granting Super Admin requires being one.
+- Changes to accounts, roles and invitations are written to an append-only audit log.
+- `SUPABASE_SECRET_KEY` is server-only and used only to send invitation emails and to block deactivated accounts.
+
+## Run locally
 
 ```bash
+npm install
+cp .env.example .env.local   # fill in the Supabase keys
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without a backend: `npm run preview` shows the interface with labelled demonstration data. Preview mode is ignored in production builds.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Database
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Migrations live in `supabase/migrations` and are the only way the schema changes.
 
-## Learn More
+```bash
+npx supabase link --project-ref <ref>
+npx supabase db push
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Tests
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run lint && npm run typecheck
+TEST_DATABASE_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres npm test
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`tests/db/rls.test.ts` builds a fresh database from the real migrations and checks, per role, what can and cannot be read or changed (22 cases). CI runs the same on every push.
 
-## Deploy on Vercel
+## Brand
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Colours from the Brand Book 2026: Leafs Green `#005c28`, Midnight `#1a1a1a`, white. Font: Manrope until the licensed Mont webfont is added (`--font-sans` in `src/app/globals.css`).
+The logo is loaded from the webshop's theme assets; copy the approved files into `public/brand/` and set `NEXT_PUBLIC_LOGO_BLACK_URL` / `NEXT_PUBLIC_LOGO_WHITE_URL`.

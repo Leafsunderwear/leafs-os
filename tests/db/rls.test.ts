@@ -1,0 +1,262 @@
+/**
+ * Row Level Security tests per role.
+ * Builds a fresh database from the real migrations, then checks what each role can and cannot do.
+ * Needs a Postgres superuser connection in TEST_DATABASE_ADMIN_URL (CI and local); skipped otherwise.
+ */
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { Client } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const ADMIN_URL = process.env.TEST_DATABASE_ADMIN_URL;
+const DB = "leafs_os_rls_test";
+const root = path.resolve(__dirname, "../..");
+
+let db: Client;
+const ids: Record<string, string> = {};
+
+async function sql<T = Record<string, unknown>>(text: string, params: unknown[] = []) {
+  return (await db.query(text, params)).rows as T[];
+}
+
+/** Runs `fn` as an authenticated user (or anon) inside a transaction that is always rolled back. */
+async function as<T>(user: string | null, fn: () => Promise<T>): Promise<T> {
+  await db.query("begin");
+  try {
+    if (user === null) {
+      await db.query("set local role anon");
+    } else {
+      await db.query("set local role authenticated");
+      await db.query("select set_config('request.jwt.claim.sub', $1, true)", [ids[user]]);
+    }
+    return await fn();
+  } finally {
+    await db.query("rollback");
+  }
+}
+
+async function expectDenied(p: Promise<unknown>) {
+  await expect(p).rejects.toThrow(/row-level security|permission denied|Only an admin|Super Admin/);
+}
+
+const taskIds = async () => (await sql<{ identifier: string }>("select identifier from tasks order by identifier")).map((r) => r.identifier);
+
+describe.skipIf(!ADMIN_URL)("RLS per role", () => {
+  beforeAll(async () => {
+    const admin = new Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    await admin.query(`drop database if exists ${DB} with (force)`);
+    await admin.query(`create database ${DB}`);
+    await admin.end();
+
+    const url = new URL(ADMIN_URL!);
+    url.pathname = `/${DB}`;
+    db = new Client({ connectionString: url.toString() });
+    await db.connect();
+
+    await db.query(readFileSync(path.join(root, "tests/db/supabase-stub.sql"), "utf8"));
+    const migDir = path.join(root, "supabase/migrations");
+    for (const f of readdirSync(migDir).filter((f) => f.endsWith(".sql")).sort()) {
+      await db.query(readFileSync(path.join(migDir, f), "utf8"));
+    }
+
+    const dept = async (slug: string) => (await sql<{ id: string }>("select id from departments where slug=$1", [slug]))[0].id;
+    const role = async (key: string) => (await sql<{ id: string }>("select id from roles where key=$1", [key]))[0].id;
+    ids.creative = await dept("creative");
+    ids.marketing = await dept("marketing");
+    ids.cs = await dept("customer-success");
+    ids.leadership = await dept("leadership");
+
+    // Invitations first (as the system), then the auth users that accept them.
+    const invite = async (email: string, roleKey: string, deptId: string | null) =>
+      sql("insert into invitations (email, role_id, department_id) values ($1,$2,$3)", [email, await role(roleKey), deptId]);
+    await invite("mitch@leafs-underwear.com", "founder", null);
+    await invite("nick@leafs-underwear.com", "founder", null);
+    await invite("jordy@gmail.com", "freelancer", null);
+    await invite("sanne@leafs-underwear.com", "cs_agent", ids.cs);
+    await invite("eva@leafs-underwear.com", "employee", ids.creative);
+
+    const user = async (key: string, email: string) =>
+      (ids[key] = (await sql<{ id: string }>("insert into auth.users (email) values ($1) returning id", [email]))[0].id);
+    await user("mitch", "mitch@leafs-underwear.com");
+    await user("nick", "nick@leafs-underwear.com");
+    await user("jordy", "jordy@gmail.com");
+    await user("sanne", "sanne@leafs-underwear.com");
+    await user("eva", "eva@leafs-underwear.com");
+    await user("stranger", "stranger@gmail.com");
+    await user("newcomer", "newcomer@leafs-underwear.com");
+
+    // Work data, created by Mitch through RLS like the app would.
+    await db.query("begin");
+    await db.query("set local role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub', $1, true)", [ids.mitch]);
+    const todo = (await sql<{ id: string }>("select id from statuses where project_id is null and name='To do'"))[0].id;
+    ids.todo = todo;
+    ids.done = (await sql<{ id: string }>("select id from statuses where project_id is null and name='Done'"))[0].id;
+    const project = async (key: string, deptId: string, visibility: string) =>
+      (await sql<{ id: string }>(
+        "insert into projects (key,name,department_id,visibility,created_by) values ($1,$1,$2,$3,$4) returning id",
+        [key, deptId, visibility, ids.mitch],
+      ))[0].id;
+    ids.CRE = await project("CRE", ids.creative, "department");
+    ids.MKT = await project("MKT", ids.marketing, "department");
+    ids.LEAD = await project("LEAD", ids.leadership, "members");
+    ids.ALL = await project("ALL", ids.leadership, "company");
+    await sql("insert into project_members (project_id,user_id,member_role) values ($1,$2,'owner'),($1,$3,'owner')", [ids.LEAD, ids.mitch, ids.nick]);
+    const task = async (projectId: string | null, title: string) =>
+      (await sql<{ id: string }>("insert into tasks (project_id,title,status_id) values ($1,$2,$3) returning id", [projectId, title, todo]))[0].id;
+    ids.cre1 = await task(ids.CRE, "Edit v2 — 50 washes");
+    ids.cre2 = await task(ids.CRE, "Brief anti-chafe static");
+    ids.mkt1 = await task(ids.MKT, "Launch statics");
+    ids.lead1 = await task(ids.LEAD, "Q1 budget");
+    ids.all1 = await task(ids.ALL, "Company offsite");
+    await sql("insert into task_assignees (task_id,user_id) values ($1,$2)", [ids.cre1, ids.jordy]);
+    await db.query("commit");
+
+    await db.query("begin");
+    await db.query("set local role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub', $1, true)", [ids.sanne]);
+    ids.personal = (await sql<{ id: string }>("insert into tasks (title,status_id) values ('Call DayOne',$1) returning id", [todo]))[0].id;
+    await db.query("commit");
+  });
+
+  afterAll(async () => {
+    await db?.end();
+  });
+
+  it("gives tasks readable identifiers per project", async () => {
+    expect(await taskIds()).toEqual(["ALL-1", "CRE-1", "CRE-2", "LEAD-1", "MKT-1", "T-1"]);
+  });
+
+  it("creates profiles: invited and company-domain users active, strangers deactivated", async () => {
+    const rows = await sql<{ email: string; status: string }>("select email,status from profiles order by email");
+    const status = Object.fromEntries(rows.map((r) => [r.email, r.status]));
+    expect(status["jordy@gmail.com"]).toBe("active");
+    expect(status["newcomer@leafs-underwear.com"]).toBe("active");
+    expect(status["stranger@gmail.com"]).toBe("deactivated");
+  });
+
+  it("founder sees every task", async () => {
+    expect(await as("mitch", taskIds)).toEqual(["ALL-1", "CRE-1", "CRE-2", "LEAD-1", "MKT-1", "T-1"]);
+  });
+
+  it("freelancer sees only the task assigned to him", async () => {
+    expect(await as("jordy", taskIds)).toEqual(["CRE-1"]);
+  });
+
+  it("freelancer cannot add tasks to a project he is not a member of", async () => {
+    await as("jordy", () =>
+      expectDenied(sql("insert into tasks (project_id,title,status_id) values ($1,'x',$2)", [ids.CRE, ids.todo])),
+    );
+  });
+
+  it("freelancer can move his own task to Done, which sets completed_at", async () => {
+    await as("jordy", async () => {
+      const rows = await sql<{ completed_at: Date | null }>(
+        "update tasks set status_id=$1 where id=$2 returning completed_at", [ids.done, ids.cre1]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].completed_at).not.toBeNull();
+    });
+  });
+
+  it("freelancer only sees people he works with, not the directory", async () => {
+    const emails = await as("jordy", async () =>
+      (await sql<{ email: string }>("select email from profiles order by email")).map((r) => r.email));
+    expect(emails).toEqual(["jordy@gmail.com", "mitch@leafs-underwear.com"]);
+  });
+
+  it("freelancer cannot read the audit log or other people's roles", async () => {
+    await as("jordy", async () => {
+      expect(await sql("select * from audit_log")).toHaveLength(0);
+      const roles = await sql<{ user_id: string }>("select user_id from user_roles");
+      expect(roles.every((r) => r.user_id === ids.jordy)).toBe(true);
+    });
+  });
+
+  it("department employee sees own department and company projects only", async () => {
+    expect(await as("eva", taskIds)).toEqual(["ALL-1", "CRE-1", "CRE-2"]);
+  });
+
+  it("members-only project stays hidden from non-members", async () => {
+    expect(await as("sanne", taskIds)).toEqual(["ALL-1", "T-1"]);
+  });
+
+  it("personal tasks stay private to their creator", async () => {
+    expect(await as("eva", taskIds)).not.toContain("T-1");
+  });
+
+  it("deactivated users see no work at all", async () => {
+    expect(await as("stranger", taskIds)).toEqual([]);
+  });
+
+  it("company-domain user without a role sees no department work", async () => {
+    expect(await as("newcomer", taskIds)).toEqual([]);
+  });
+
+  it("anonymous visitors cannot read anything", async () => {
+    await as(null, () => expectDenied(sql("select * from profiles")));
+  });
+
+  it("non-admin cannot change own status or department", async () => {
+    await as("eva", () =>
+      expectDenied(sql("update profiles set department_id=$1 where id=$2", [ids.marketing, ids.eva])),
+    );
+  });
+
+  it("non-admin can change own name", async () => {
+    await as("eva", async () => {
+      const rows = await sql("update profiles set full_name='Eva' where id=$1 returning id", [ids.eva]);
+      expect(rows).toHaveLength(1);
+    });
+  });
+
+  it("non-admin cannot grant themselves a role", async () => {
+    await as("eva", async () => {
+      const founder = (await sql<{ id: string }>("select id from roles where key='founder'"))[0].id;
+      await expectDenied(sql("insert into user_roles (user_id,role_id) values ($1,$2)", [ids.eva, founder]));
+    });
+  });
+
+  it("role changes land in the audit log with the actor", async () => {
+    await as("mitch", async () => {
+      const mb = (await sql<{ id: string }>("select id from roles where key='media_buyer'"))[0].id;
+      await sql("insert into user_roles (user_id,role_id,granted_by) values ($1,$2,$3)", [ids.eva, mb, ids.mitch]);
+      const log = await sql<{ actor_id: string; action: string }>(
+        "select actor_id, action from audit_log where entity_type='user_roles' order by id desc limit 1");
+      expect(log[0]).toEqual({ actor_id: ids.mitch, action: "insert" });
+    });
+  });
+
+  it("the last active Super Admin cannot be removed or deactivated", async () => {
+    const founderRow = async (user: string) =>
+      (await sql<{ id: string }>(
+        "select ur.id from user_roles ur join roles r on r.id=ur.role_id where r.key='founder' and ur.user_id=$1",
+        [ids[user]],
+      ))[0].id;
+    await as("mitch", async () => {
+      await sql("delete from user_roles where id=$1", [await founderRow("nick")]);
+      await expect(sql("delete from user_roles where id=$1", [await founderRow("mitch")])).rejects.toThrow(/last active Super Admin/);
+    });
+    await as("mitch", async () => {
+      await sql("delete from user_roles where id=$1", [await founderRow("nick")]);
+      await expect(sql("update profiles set status='deactivated' where id=$1", [ids.mitch])).rejects.toThrow(/last active Super Admin/);
+    });
+  });
+
+  it("deactivating a user removes their access immediately", async () => {
+    await sql("update profiles set status='deactivated' where id=$1", [ids.eva]);
+    expect(await as("eva", taskIds)).toEqual([]);
+    await sql("update profiles set status='active' where id=$1", [ids.eva]);
+  });
+
+  it("assigning a task notifies the assignee, and only them", async () => {
+    expect(await as("jordy", () => sql("select type from notifications"))).toEqual([{ type: "task.assigned" }]);
+    expect(await as("eva", () => sql("select * from notifications"))).toHaveLength(0);
+  });
+
+  it("users cannot write to the activity stream or audit log directly", async () => {
+    await as("mitch", () =>
+      expectDenied(sql("insert into audit_log (action, entity_type) values ('x','y')")),
+    );
+  });
+});

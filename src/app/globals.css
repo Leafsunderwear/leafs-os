@@ -1,26 +1,84 @@
 @import "tailwindcss";
 
+/* LEAFS OS design tokens — direction B "Studio".
+   Brand: Leafs Green #005c28, Midnight #1a1a1a, Pure White #ffffff (Brand Book 2026). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #ffffff;
+  --bg-subtle: #f6f7f6;
+  --bg-muted: #f1f3f2;
+  --border: #ebedec;
+  --border-strong: #dfe2e0;
+  --text: #1a1a1a;
+  --text-secondary: #5f6663;
+  --text-body: #3d4340;
+  --brand: #005c28;
+  --brand-hover: #004a20;
+  --brand-tint: #e7f0ea;
+  --on-brand: #ffffff;
+  --danger: #b3261e;
+  --warning-bg: #fbf3e2;
+  --warning-border: #efdcb0;
+  --warning-text: #7a5a12;
+  --positive: #1d6b3a;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0e0f0f;
+  --bg-subtle: #151817;
+  --bg-muted: #1b1e1d;
+  --border: #232625;
+  --border-strong: #2e3331;
+  --text: #e8eae9;
+  --text-secondary: #9ba19e;
+  --text-body: #c4c9c6;
+  --brand: #0a7a3a;
+  --brand-hover: #0c8c43;
+  --brand-tint: #14261b;
+  --on-brand: #ffffff;
+  --danger: #e98b7f;
+  --warning-bg: #241e12;
+  --warning-border: #5a4a26;
+  --warning-text: #f2c46d;
+  --positive: #4cc27e;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-bg-muted: var(--bg-muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-secondary);
+  --color-ink-body: var(--text-body);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-tint: var(--brand-tint);
+  --color-on-brand: var(--on-brand);
+  --color-danger: var(--danger);
+  --color-positive: var(--positive);
+  --color-warn-bg: var(--warning-bg);
+  --color-warn-line: var(--warning-border);
+  --color-warn-ink: var(--warning-text);
+  /* Brand font is Mont (Brand Book); Manrope is the live webshop's font and the free fallback.
+     Switch by putting "Mont" first once the licensed webfont files are in /public/fonts. */
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
