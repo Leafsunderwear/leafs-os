@@ -107,3 +107,33 @@ export interface AuditEntry {
   after: Record<string, unknown> | null;
   created_at: string;
 }
+
+export interface Project {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  department_id: string | null;
+  visibility: "company" | "department" | "members";
+  created_by: string | null;
+  archived_at: string | null;
+  created_at: string;
+}
+
+export interface Person {
+  id: string;
+  full_name: string | null;
+  email: string;
+  avatar_url: string | null;
+}
+
+export interface ProjectTask extends TaskWithRefs {
+  assignees: Person[];
+}
+
+export interface Comment {
+  id: string;
+  body: string;
+  created_at: string;
+  author: Person | null;
+}

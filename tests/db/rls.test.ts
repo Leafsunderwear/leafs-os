@@ -102,7 +102,7 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     ids.MKT = await project("MKT", ids.marketing, "department");
     ids.LEAD = await project("LEAD", ids.leadership, "members");
     ids.ALL = await project("ALL", ids.leadership, "company");
-    await sql("insert into project_members (project_id,user_id,member_role) values ($1,$2,'owner'),($1,$3,'owner')", [ids.LEAD, ids.mitch, ids.nick]);
+    await sql("insert into project_members (project_id,user_id,member_role) values ($1,$2,'owner'),($1,$3,'owner') on conflict do nothing", [ids.LEAD, ids.mitch, ids.nick]);
     const task = async (projectId: string | null, title: string) =>
       (await sql<{ id: string }>("insert into tasks (project_id,title,status_id) values ($1,$2,$3) returning id", [projectId, title, todo]))[0].id;
     ids.cre1 = await task(ids.CRE, "Edit v2 — 50 washes");
@@ -257,6 +257,39 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
   it("users cannot write to the activity stream or audit log directly", async () => {
     await as("mitch", () =>
       expectDenied(sql("insert into audit_log (action, entity_type) values ('x','y')")),
+    );
+  });
+
+  it("the creator of a project becomes its owner", async () => {
+    const rows = await sql<{ member_role: string }>(
+      "select member_role from project_members where project_id=$1 and user_id=$2", [ids.CRE, ids.mitch]);
+    expect(rows).toEqual([{ member_role: "owner" }]);
+  });
+
+  it("an employee can create projects in their own department only", async () => {
+    await as("eva", async () => {
+      const rows = await sql("insert into projects (key,name,department_id,created_by) values ('EVA','Eva',$1,$2) returning id", [ids.creative, ids.eva]);
+      expect(rows).toHaveLength(1);
+    });
+    await as("eva", () =>
+      expectDenied(sql("insert into projects (key,name,department_id,created_by) values ('EVM','Eva',$1,$2)", [ids.marketing, ids.eva])),
+    );
+  });
+
+  it("a comment notifies the assignee and creator, never the author", async () => {
+    await db.query("begin");
+    await db.query("set local role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub', $1, true)", [ids.jordy]);
+    await sql("insert into comments (entity_type, entity_id, body) values ('task',$1,'v2 is up')", [ids.cre1]);
+    await db.query("commit");
+    const notified = (await sql<{ user_id: string }>(
+      "select user_id from notifications where type='task.commented' and entity_id=$1", [ids.cre1])).map((r) => r.user_id);
+    expect(notified).toEqual([ids.mitch]);
+  });
+
+  it("people cannot comment on tasks they cannot see", async () => {
+    await as("jordy", () =>
+      expectDenied(sql("insert into comments (entity_type, entity_id, body) values ('task',$1,'hi')", [ids.mkt1])),
     );
   });
 });

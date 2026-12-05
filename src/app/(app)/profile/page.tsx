@@ -32,7 +32,7 @@ export default async function ProfilePage() {
       <div className="flex items-center gap-4">
         <Avatar name={name} src={profile.avatar_url} size={56} />
         <div className="flex flex-col gap-1">
-          <h1 className="text-[26px] font-light tracking-tight">{name}</h1>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">{name}</h1>
           <p className="text-sm text-ink-2">{profile.email} · {roleNames.join(", ") || "No role yet"}</p>
         </div>
       </div>

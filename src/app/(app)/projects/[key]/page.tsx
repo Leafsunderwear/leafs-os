@@ -1,0 +1,91 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { Board } from "./board";
+import { ListView } from "./list-view";
+import { Members } from "./members";
+import { NewTaskForm } from "./new-task-form";
+import { cn } from "@/components/ui/primitives";
+import { getPeople, getProject, getStatuses } from "@/lib/projects";
+import { getSession } from "@/lib/session";
+
+export async function generateMetadata({ params }: { params: Promise<{ key: string }> }): Promise<Metadata> {
+  return { title: (await params).key.toUpperCase() };
+}
+
+const VIEWS = [
+  { id: "list", label: "List" },
+  { id: "board", label: "Board" },
+] as const;
+
+export default async function ProjectPage({
+  params, searchParams,
+}: { params: Promise<{ key: string }>; searchParams: Promise<{ view?: string }> }) {
+  const [{ key }, { view = "list" }] = await Promise.all([params, searchParams]);
+  const session = await getSession();
+  const detail = await getProject(key, session.profile.id);
+  if (!detail) notFound();
+  const [statuses, people] = await Promise.all([getStatuses(), getPeople()]);
+  const { project, tasks, members, myRole } = detail;
+  const canEdit =
+    session.access.can("projects.write_all") || myRole === "owner" || myRole === "editor" ||
+    (project.visibility !== "members" && !!project.department_id && session.access.can("projects.write", project.department_id));
+  const canManageMembers = session.access.can("projects.write_all") || myRole === "owner";
+  const active = view === "board" ? "board" : "list";
+  const openCount = tasks.filter((t) => !t.completed_at && t.status?.category !== "canceled").length;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2 text-sm text-ink-2">
+          <Link href="/projects" className="hover:text-ink">Projects</Link>
+          <span aria-hidden="true">/</span>
+          <span className="font-mono text-xs">{project.key}</span>
+        </div>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex max-w-2xl flex-col gap-1">
+            <h1 className="text-[26px] font-semibold tracking-[-0.02em]">{project.name}</h1>
+            {project.description && <p className="text-ink-2">{project.description}</p>}
+            <p className="text-xs text-ink-2">
+              {detail.department ?? "No department"} · {openCount} open · {tasks.length - openCount} closed
+            </p>
+          </div>
+          <Members
+            projectId={project.id}
+            projectKey={project.key}
+            members={members}
+            people={people}
+            canManage={canManageMembers}
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line">
+        <nav aria-label="Views" className="flex gap-1">
+          {VIEWS.map((v) => (
+            <Link
+              key={v.id}
+              href={`/projects/${project.key}?view=${v.id}`}
+              aria-current={active === v.id ? "page" : undefined}
+              className={cn(
+                "-mb-px border-b-2 px-3 py-2 text-sm",
+                active === v.id ? "border-brand font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink",
+              )}
+            >
+              {v.label}
+            </Link>
+          ))}
+          <span className="px-3 py-2 text-sm text-ink-2/60" title="Coming later in phase 2">Calendar · Timeline</span>
+        </nav>
+      </div>
+
+      {canEdit && <NewTaskForm projectId={project.id} projectKey={project.key} statuses={statuses} people={people} />}
+
+      {active === "board" ? (
+        <Board tasks={tasks} statuses={statuses} projectKey={project.key} canEdit={canEdit} />
+      ) : (
+        <ListView tasks={tasks} statuses={statuses} projectKey={project.key} canEdit={canEdit} />
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useOptimistic, useTransition } from "react";
 import { setTaskDone } from "@/app/(app)/tasks/actions";
 import { formatDue } from "@/components/ui/primitives";
@@ -27,22 +28,23 @@ export function TaskList({ tasks, overdueIds = [], compact = false }: { tasks: T
         const overdue = overdueIds.includes(t.id);
         return (
           <li key={t.id}>
-            <label className="flex cursor-pointer items-start gap-3 leading-snug">
+            <div className="flex items-start gap-3 leading-snug">
               <input
                 type="checkbox"
                 checked={checked}
+                aria-label={`Mark ${t.identifier} as done`}
                 onChange={() => start(async () => { setDone(t.id); await setTaskDone(t.id, !checked); })}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand"
               />
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className={checked ? "text-ink-2 line-through" : ""}>{t.title}</span>
+                <Link href={`/tasks/${t.identifier}`} className={checked ? "text-ink-2 line-through" : "hover:text-brand"}>{t.title}</Link>
                 <span className={`text-xs ${overdue ? "text-danger" : "text-ink-2"}`}>
                   {t.identifier}
                   {t.project ? ` · ${t.project.name}` : ""}
                   {!compact || overdue ? ` · ${overdue ? "overdue since " : ""}${dueText(t.due_date)}` : ""}
                 </span>
               </span>
-            </label>
+            </div>
           </li>
         );
       })}

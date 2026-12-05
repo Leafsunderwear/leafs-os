@@ -6,7 +6,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[26px] font-light tracking-tight">Admin</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Admin</h1>
         <p className="text-sm text-ink-2">People, access and the record of every change to it.</p>
       </div>
       <AdminNav />

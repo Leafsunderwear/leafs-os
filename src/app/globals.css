@@ -6,11 +6,11 @@
   --bg: #ffffff;
   --bg-subtle: #f6f7f6;
   --bg-muted: #f1f3f2;
-  --border: #ebedec;
-  --border-strong: #dfe2e0;
+  --border: #e3e6e4;
+  --border-strong: #d3d8d5;
   --text: #1a1a1a;
-  --text-secondary: #5f6663;
-  --text-body: #3d4340;
+  --text-secondary: #545b58;
+  --text-body: #2c322f;
   --brand: #005c28;
   --brand-hover: #004a20;
   --brand-tint: #e7f0ea;
@@ -27,11 +27,11 @@
   --bg: #0e0f0f;
   --bg-subtle: #151817;
   --bg-muted: #1b1e1d;
-  --border: #232625;
-  --border-strong: #2e3331;
-  --text: #e8eae9;
-  --text-secondary: #9ba19e;
-  --text-body: #c4c9c6;
+  --border: #2a2e2c;
+  --border-strong: #3a403d;
+  --text: #eef0ef;
+  --text-secondary: #a4aaa7;
+  --text-body: #d3d7d5;
   --brand: #0a7a3a;
   --brand-hover: #0c8c43;
   --brand-tint: #14261b;
@@ -62,9 +62,9 @@
   --color-warn-bg: var(--warning-bg);
   --color-warn-line: var(--warning-border);
   --color-warn-ink: var(--warning-text);
-  /* Brand font is Mont (Brand Book); Manrope is the live webshop's font and the free fallback.
-     Switch by putting "Mont" first once the licensed webfont files are in /public/fonts. */
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  /* Interface font: Inter, chosen for legibility at small sizes in dense screens.
+     The brand font Mont can replace it once licensed webfont files are in /public/fonts. */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 html,
@@ -75,6 +75,9 @@ body {
 
 body {
   font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-feature-settings: "cv11", "ss01", "tnum";
   -webkit-font-smoothing: antialiased;
 }
 

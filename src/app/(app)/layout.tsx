@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           roleLabel={session.roleNames.join(", ") || "No role yet"}
           preview={session.preview}
         />
-        <main className="mx-auto w-full max-w-[1120px] flex-1 px-5 pb-14 pt-6 md:px-10">{children}</main>
+        <main className="mx-auto w-full max-w-[1120px] flex-1 px-5 pb-14 pt-8 md:px-8">{children}</main>
       </div>
       <CommandPalette items={items} />
       <nav aria-label="Mobile" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-line bg-bg py-2 md:hidden">

@@ -1,0 +1,168 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { isPreview } from "@/lib/env";
+import { getSession } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+
+export interface FormState {
+  ok: boolean;
+  message: string;
+}
+
+const PREVIEW: FormState = { ok: false, message: "Preview mode: nothing is saved." };
+const uuid = z.string().uuid();
+const dateOrEmpty = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
+
+function refresh(projectKey?: string, identifier?: string) {
+  revalidatePath("/projects");
+  if (projectKey) revalidatePath(`/projects/${projectKey}`);
+  if (identifier) revalidatePath(`/tasks/${identifier}`);
+  revalidatePath("/tasks");
+  revalidatePath("/home");
+}
+
+/* ---------- Projects ---------- */
+
+const NewProject = z.object({
+  key: z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9]{1,9}$/, "Key: 2–10 letters or digits, starting with a letter (e.g. CRE)"),
+  name: z.string().trim().min(2, "Give the project a name").max(120),
+  description: z.string().trim().max(2000).optional(),
+  department_id: z.union([z.literal(""), uuid]),
+  visibility: z.enum(["company", "department", "members"]),
+});
+
+export async function createProject(_prev: FormState, form: FormData): Promise<FormState> {
+  const parsed = NewProject.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  if (isPreview) return PREVIEW;
+  const session = await getSession();
+  if (parsed.data.visibility === "department" && !parsed.data.department_id) {
+    return { ok: false, message: "Choose a department, or make the project visible to the company or to members only." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.from("projects").insert({
+    key: parsed.data.key, name: parsed.data.name, description: parsed.data.description || null,
+    department_id: parsed.data.department_id || null, visibility: parsed.data.visibility, created_by: session.profile.id,
+  });
+  if (error) {
+    if (error.code === "23505") return { ok: false, message: `The key ${parsed.data.key} is already in use.` };
+    if (error.code === "42501") return { ok: false, message: "You can't create projects in that department." };
+    return { ok: false, message: "The project could not be created." };
+  }
+  refresh();
+  redirect(`/projects/${parsed.data.key}`);
+}
+
+const Member = z.object({ project_id: uuid, project_key: z.string(), user_id: uuid, member_role: z.enum(["owner", "editor", "viewer"]) });
+
+export async function addMember(form: FormData) {
+  if (isPreview) return;
+  const m = Member.parse(Object.fromEntries(form));
+  const supabase = await createClient();
+  await supabase.from("project_members").upsert({ project_id: m.project_id, user_id: m.user_id, member_role: m.member_role });
+  refresh(m.project_key);
+}
+
+export async function removeMember(projectId: string, projectKey: string, userId: string) {
+  if (isPreview) return;
+  const supabase = await createClient();
+  await supabase.from("project_members").delete().eq("project_id", uuid.parse(projectId)).eq("user_id", uuid.parse(userId));
+  refresh(projectKey);
+}
+
+/* ---------- Tasks ---------- */
+
+const NewTask = z.object({
+  project_id: uuid,
+  project_key: z.string(),
+  title: z.string().trim().min(1, "Give the task a title").max(500),
+  status_id: uuid,
+  due_date: dateOrEmpty.optional(),
+  priority: z.coerce.number().int().min(0).max(4).default(0),
+});
+
+export async function createProjectTask(_prev: FormState, form: FormData): Promise<FormState> {
+  const parsed = NewTask.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  if (isPreview) return PREVIEW;
+  const assignees = z.array(uuid).parse(form.getAll("assignee"));
+  const session = await getSession();
+  const supabase = await createClient();
+  const { data: task, error } = await supabase.from("tasks").insert({
+    project_id: parsed.data.project_id, title: parsed.data.title, status_id: parsed.data.status_id,
+    due_date: parsed.data.due_date || null, priority: parsed.data.priority, created_by: session.profile.id,
+  }).select("id, identifier").single();
+  if (error || !task) return { ok: false, message: "The task could not be saved. Do you have edit rights in this project?" };
+  if (assignees.length) {
+    await supabase.from("task_assignees").insert(assignees.map((user_id) => ({ task_id: task.id, user_id, assigned_by: session.profile.id })));
+  }
+  refresh(parsed.data.project_key);
+  return { ok: true, message: `${task.identifier} added.` };
+}
+
+export async function setStatus(taskId: string, statusId: string, projectKey?: string, identifier?: string) {
+  if (isPreview) return;
+  const supabase = await createClient();
+  await supabase.from("tasks").update({ status_id: uuid.parse(statusId) }).eq("id", uuid.parse(taskId));
+  refresh(projectKey, identifier);
+}
+
+const TaskFields = z.object({
+  title: z.string().trim().min(1).max(500).optional(),
+  description: z.string().max(20000).optional(),
+  due_date: dateOrEmpty.optional(),
+  priority: z.coerce.number().int().min(0).max(4).optional(),
+});
+
+export async function updateTask(taskId: string, identifier: string, projectKey: string | null, fields: z.input<typeof TaskFields>) {
+  if (isPreview) return { ok: false };
+  const f = TaskFields.parse(fields);
+  const patch: Record<string, unknown> = {};
+  if (f.title !== undefined) patch.title = f.title;
+  if (f.description !== undefined) patch.description = f.description || null;
+  if (f.due_date !== undefined) patch.due_date = f.due_date || null;
+  if (f.priority !== undefined) patch.priority = f.priority;
+  const supabase = await createClient();
+  const { error } = await supabase.from("tasks").update(patch).eq("id", uuid.parse(taskId));
+  refresh(projectKey ?? undefined, identifier);
+  return { ok: !error };
+}
+
+export async function setAssignee(taskId: string, userId: string, assigned: boolean, identifier: string, projectKey: string | null) {
+  if (isPreview) return;
+  const session = await getSession();
+  const supabase = await createClient();
+  if (assigned) {
+    await supabase.from("task_assignees").insert({ task_id: uuid.parse(taskId), user_id: uuid.parse(userId), assigned_by: session.profile.id });
+  } else {
+    await supabase.from("task_assignees").delete().eq("task_id", uuid.parse(taskId)).eq("user_id", uuid.parse(userId));
+  }
+  refresh(projectKey ?? undefined, identifier);
+}
+
+export async function archiveTask(taskId: string, identifier: string, projectKey: string | null) {
+  if (isPreview) return;
+  const supabase = await createClient();
+  await supabase.from("tasks").update({ archived_at: new Date().toISOString() }).eq("id", uuid.parse(taskId));
+  refresh(projectKey ?? undefined, identifier);
+  redirect(projectKey ? `/projects/${projectKey}` : "/tasks");
+}
+
+/* ---------- Comments ---------- */
+
+export async function addComment(_prev: FormState, form: FormData): Promise<FormState> {
+  const body = z.string().trim().min(1, "Write something first").max(10000).safeParse(form.get("body"));
+  if (!body.success) return { ok: false, message: body.error.issues[0].message };
+  if (isPreview) return PREVIEW;
+  const taskId = uuid.parse(form.get("task_id"));
+  const identifier = z.string().parse(form.get("identifier"));
+  const session = await getSession();
+  const supabase = await createClient();
+  const { error } = await supabase.from("comments").insert({ entity_type: "task", entity_id: taskId, body: body.data, author_id: session.profile.id });
+  if (error) return { ok: false, message: "The comment could not be saved." };
+  revalidatePath(`/tasks/${identifier}`);
+  return { ok: true, message: "" };
+}

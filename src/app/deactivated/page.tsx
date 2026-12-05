@@ -7,7 +7,7 @@ export default function Deactivated() {
   return (
     <main className="flex min-h-dvh items-center justify-center px-5">
       <div className="flex max-w-sm flex-col gap-4">
-        <h1 className="text-[26px] font-light tracking-tight">No access</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">No access</h1>
         <p className="text-sm leading-relaxed text-ink-body">
           This account has no access to LEAFS OS. If you think that is wrong, ask Mitch or Nick to invite you or reactivate your account.
         </p>

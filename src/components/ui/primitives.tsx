@@ -5,28 +5,28 @@ export const cn = (...v: Parameters<typeof clsx>) => twMerge(clsx(...v));
 
 export const buttonClass = {
   primary:
-    "inline-flex items-center justify-center gap-2 rounded-full bg-brand px-4 h-10 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-md bg-brand px-3.5 h-9 text-sm font-medium text-on-brand transition-colors hover:bg-brand-hover disabled:opacity-50",
   secondary:
-    "inline-flex items-center justify-center gap-2 rounded-full border border-line-strong bg-bg px-4 h-10 text-sm text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-md border border-line-strong bg-bg px-3.5 h-9 text-sm font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-50",
   ghost:
-    "inline-flex items-center justify-center gap-2 rounded-lg px-3 h-9 text-sm text-ink-2 transition-colors hover:bg-bg-muted hover:text-ink",
+    "inline-flex items-center justify-center gap-2 rounded-md px-2.5 h-8 text-sm text-ink-2 transition-colors hover:bg-bg-muted hover:text-ink",
   danger:
-    "inline-flex items-center justify-center gap-2 rounded-full border border-line-strong px-3 h-9 text-sm text-danger transition-colors hover:border-danger",
+    "inline-flex items-center justify-center gap-2 rounded-md border border-line-strong px-3 h-8 text-sm text-danger transition-colors hover:border-danger",
 };
 
 export const inputClass =
-  "h-10 w-full rounded-lg border border-line-strong bg-bg px-3 text-sm text-ink placeholder:text-ink-2 focus:border-brand focus:outline-none";
+  "h-9 w-full rounded-md border border-line-strong bg-bg px-3 text-sm text-ink placeholder:text-ink-2 focus:border-brand focus:outline-none";
 
 export function DemoBadge() {
   return (
-    <span className="rounded-full border border-warn-line bg-warn-bg px-2.5 py-0.5 text-xs text-warn-ink">
+    <span className="rounded-md border border-warn-line bg-warn-bg px-2 py-0.5 text-xs text-warn-ink">
       Demonstration data
     </span>
   );
 }
 
 export function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-2">{children}</h2>;
+  return <h2 className="text-[13px] font-semibold text-ink">{children}</h2>;
 }
 
 export function PhaseNote({ phase, children }: { phase: number; children: React.ReactNode }) {

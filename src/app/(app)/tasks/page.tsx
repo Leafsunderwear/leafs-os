@@ -22,7 +22,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[26px] font-light tracking-tight">My tasks</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">My tasks</h1>
         <p className="text-sm text-ink-2">
           Everything assigned to you and your personal tasks. Projects, boards and other views arrive in phase 2.
         </p>

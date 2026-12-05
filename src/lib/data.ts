@@ -54,6 +54,11 @@ const VERB_TEXT: Record<string, string> = {
   "task.created": "created",
   "task.status_changed": "changed the status of",
   "task.assigned": "assigned",
+  "task.unassigned": "unassigned",
+  "task.commented": "commented on",
+  "task.due_changed": "changed the due date of",
+  "task.priority_changed": "changed the priority of",
+  "project.created": "created project",
 };
 
 export async function getRecentActivity(limit = 8): Promise<{ id: number; actor: string; text: string; at: string }[]> {
@@ -70,7 +75,7 @@ export async function getRecentActivity(limit = 8): Promise<{ id: number; actor:
   return events.map((e) => ({
     id: e.id as number,
     actor: (e.actor_id && name.get(e.actor_id)) || "Someone",
-    text: `${VERB_TEXT[e.verb as string] ?? e.verb} ${(e.data as { identifier?: string })?.identifier ?? ""}`.trim(),
+    text: `${VERB_TEXT[e.verb as string] ?? e.verb} ${(e.data as { identifier?: string; key?: string })?.identifier ?? (e.data as { key?: string })?.key ?? ""}`.trim(),
     at: e.created_at as string,
   }));
 }

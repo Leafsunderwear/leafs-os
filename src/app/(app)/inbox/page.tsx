@@ -24,7 +24,7 @@ export default async function InboxPage() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-[26px] font-light tracking-tight">Inbox</h1>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Inbox</h1>
           <p className="text-sm text-ink-2">Assignments and mentions. {unread} unread.</p>
         </div>
         {unread > 0 && (

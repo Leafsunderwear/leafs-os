@@ -3,7 +3,7 @@
  * Every screen that shows it carries the "Demonstration data" label.
  */
 import { Access } from "@/lib/permissions";
-import type { AuditEntry, Department, Invitation, Notification, Profile, Role, TaskWithRefs } from "@/lib/types";
+import type { AuditEntry, Comment, Department, Invitation, Notification, Person, Profile, Project, ProjectTask, Role, Status, TaskWithRefs } from "@/lib/types";
 import type { Session } from "@/lib/session";
 
 const iso = (offsetDays: number) => {
@@ -117,3 +117,50 @@ const SEED: Record<string, string[]> = {
   "r-partner": [],
 };
 export const demoRolePermissions = Object.entries(SEED).flatMap(([role_id, perms]) => perms.map((permission_key) => ({ role_id, permission_key })));
+
+/* ---------- Projects (preview mode) ---------- */
+
+export const demoStatuses: Status[] = [
+  { id: "s-backlog", project_id: null, name: "Backlog", category: "todo", position: 0, color: "#8a918d" },
+  { id: "s-todo", project_id: null, name: "To do", category: "todo", position: 1, color: "#5f6663" },
+  { id: "s-progress", project_id: null, name: "In progress", category: "in_progress", position: 2, color: "#1d6b3a" },
+  { id: "s-review", project_id: null, name: "In review", category: "review", position: 3, color: "#b37a00" },
+  { id: "s-done", project_id: null, name: "Done", category: "done", position: 4, color: "#005c28" },
+  { id: "s-canceled", project_id: null, name: "Canceled", category: "canceled", position: 5, color: "#8a918d" },
+];
+
+export const demoProjects: (Project & { open: number; done: number; department: string | null })[] = [
+  { id: "p-CRE", key: "CRE", name: "Q1 creative testing", description: "Statics and UGC for the January launch push.", department_id: "d-cre", visibility: "department", created_by: "u-mitch", archived_at: null, created_at: ago(60 * 24 * 6), open: 6, done: 3, department: "Creative" },
+  { id: "p-WEB", key: "WEB", name: "PDP Concept 01", description: "New product page in the Studio direction.", department_id: "d-mkt", visibility: "company", created_by: "u-mitch", archived_at: null, created_at: ago(60 * 24 * 12), open: 4, done: 7, department: "Marketing" },
+  { id: "p-OPS", key: "OPS", name: "Green boxer restock", description: "Supplier, sample approval and DayOne inbound.", department_id: "d-ops", visibility: "department", created_by: "u-nick", archived_at: null, created_at: ago(60 * 24 * 3), open: 3, done: 1, department: "Operations" },
+];
+
+const P = (id: string): Person => {
+  const p = demoProfiles.find((x) => x.id === id)!;
+  return { id: p.id, full_name: p.full_name, email: p.email, avatar_url: null };
+};
+const stOf = (id: string) => {
+  const s = demoStatuses.find((x) => x.id === id)!;
+  return { name: s.name, category: s.category, color: s.color };
+};
+const pt = (n: number, title: string, status: string, assignees: string[], due: number | null, priority = 0): ProjectTask => ({
+  id: `t-CRE-${n}`, identifier: `CRE-${n}`, title, project_id: "p-CRE", project: { key: "CRE", name: "Q1 creative testing" },
+  status_id: status, status: stOf(status), assignees: assignees.map(P), due_date: due === null ? null : iso(due), priority,
+  description: null, created_by: "u-mitch", completed_at: status === "s-done" ? ago(60 * 24) : null, archived_at: null, created_at: ago(600),
+});
+
+export const demoProjectTasks: ProjectTask[] = [
+  pt(15, "Brief: anti-chafe on the bike (UGC)", "s-backlog", [], null),
+  pt(16, "Hook test — 3 openers for 50 washes", "s-backlog", ["u-mitch"], 6, 1),
+  pt(12, "Static: waistband close-up, 4:5", "s-todo", ["u-jordy"], 2, 2),
+  pt(13, "Static: feels like nothing on, 1:1", "s-todo", ["u-jordy"], 3, 1),
+  pt(14, "Edit v2 — Waistband after 50 washes", "s-review", ["u-jordy", "u-mitch"], 0, 3),
+  pt(11, "Script: sweat test 10 km", "s-progress", ["u-mitch"], 1, 2),
+  pt(9, "Static: green colourway teaser", "s-done", ["u-jordy"], -3),
+  pt(8, "Brief: stays put all day", "s-done", ["u-mitch"], -5),
+];
+
+export const demoComments: Comment[] = [
+  { id: "c1", body: "v2 is up. Shortened the intro to 1.5 s and moved the wash counter forward.", created_at: ago(40), author: P("u-jordy") },
+  { id: "c2", body: "Looks good. Can we try the hook with the wash counter in the first frame?", created_at: ago(18), author: P("u-mitch") },
+];

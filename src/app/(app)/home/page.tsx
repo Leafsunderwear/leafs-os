@@ -35,7 +35,7 @@ export default async function HomePage() {
   return (
     <div className="flex flex-col gap-11">
       <section className="flex flex-col gap-3.5">
-        <h1 className="text-[30px] font-light tracking-tight">{greeting()}, {firstName}.</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">{greeting()}, {firstName}.</h1>
         <p className="max-w-2xl text-base leading-relaxed text-ink-2">
           {summary.length > 1 ? `${summary.slice(0, -1).join(", ")} and ${summary.at(-1)}.` : `${summary[0]}.`}
         </p>

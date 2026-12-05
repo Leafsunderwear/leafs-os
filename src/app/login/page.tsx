@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-col gap-4">
           <Logo className="h-6 w-auto self-start" />
           <div className="flex flex-col gap-1.5">
-            <h1 className="text-[26px] font-light tracking-tight">Sign in to LEAFS OS</h1>
+            <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Sign in to LEAFS OS</h1>
             <p className="text-sm text-ink-2">The internal workspace of LEAFS. Access is by invitation.</p>
           </div>
         </div>

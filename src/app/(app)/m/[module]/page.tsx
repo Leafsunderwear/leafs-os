@@ -15,7 +15,7 @@ export default async function ModulePlaceholder({ params }: { params: Promise<{ 
   return (
     <div className="flex max-w-xl flex-col gap-4 pt-10">
       <span className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-2">Coming in phase {info.phase}</span>
-      <h1 className="text-[30px] font-light tracking-tight">{info.title}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em]">{info.title}</h1>
       <p className="text-base leading-relaxed text-ink-body">{info.summary}</p>
       <p className="text-sm text-ink-2">This module is not built yet. Nothing on this page is live.</p>
     </div>

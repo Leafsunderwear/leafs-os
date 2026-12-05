@@ -28,7 +28,7 @@ export function Topbar({ name, avatarUrl, roleLabel, preview }: { name: string; 
   };
 
   return (
-    <header className="flex flex-wrap items-center gap-4 px-5 py-4 md:px-10">
+    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-4 border-b border-line bg-bg/95 px-5 py-3 backdrop-blur md:px-8">
       <Link href="/home" className="flex items-center gap-2" aria-label="LEAFS OS home">
         <Logo className="h-4 w-auto" />
         <span className="text-xs font-semibold tracking-[0.12em] text-ink-2">OS</span>
@@ -36,11 +36,11 @@ export function Topbar({ name, avatarUrl, roleLabel, preview }: { name: string; 
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event("leafs:open-palette"))}
-        className="order-last flex h-10 w-full items-center gap-3 rounded-full border border-line bg-bg-subtle px-4 text-left text-sm text-ink-2 sm:order-none sm:mx-auto sm:w-auto sm:min-w-[360px] sm:max-w-[460px] sm:flex-1"
+        className="order-last flex h-9 w-full items-center gap-3 rounded-md border border-line bg-bg-subtle px-4 text-left text-sm text-ink-2 sm:order-none sm:mx-auto sm:w-auto sm:min-w-[360px] sm:max-w-[460px] sm:flex-1"
       >
         <Search size={15} aria-hidden="true" />
         <span className="flex-1">Search or jump to…</span>
-        <kbd className="font-sans text-xs">⌘K</kbd>
+        <kbd className="rounded border border-line-strong px-1.5 font-sans text-[11px]">⌘K</kbd>
       </button>
       <div className="ml-auto flex items-center gap-3 sm:ml-0">
         {preview && <DemoBadge />}
