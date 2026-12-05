@@ -59,7 +59,13 @@ const VERB_TEXT: Record<string, string> = {
   "task.due_changed": "changed the due date of",
   "task.priority_changed": "changed the priority of",
   "project.created": "created project",
+  "goal.updated": "posted progress on",
 };
+
+function activityObject(d: Record<string, unknown> | null) {
+  const v = d?.identifier ?? d?.key ?? d?.title ?? "";
+  return typeof v === "string" ? (v.length > 60 ? `${v.slice(0, 57)}…` : v) : "";
+}
 
 export async function getRecentActivity(limit = 8): Promise<{ id: number; actor: string; text: string; at: string }[]> {
   if (isPreview) return demo.demoActivity;
@@ -75,7 +81,7 @@ export async function getRecentActivity(limit = 8): Promise<{ id: number; actor:
   return events.map((e) => ({
     id: e.id as number,
     actor: (e.actor_id && name.get(e.actor_id)) || "Someone",
-    text: `${VERB_TEXT[e.verb as string] ?? e.verb} ${(e.data as { identifier?: string; key?: string })?.identifier ?? (e.data as { key?: string })?.key ?? ""}`.trim(),
+    text: `${VERB_TEXT[e.verb as string] ?? e.verb} ${activityObject(e.data as Record<string, unknown> | null)}`.trim(),
     at: e.created_at as string,
   }));
 }

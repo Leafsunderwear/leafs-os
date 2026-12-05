@@ -5,9 +5,11 @@ import { Board } from "./board";
 import { ListView } from "./list-view";
 import { Members } from "./members";
 import { NewTaskForm } from "./new-task-form";
+import { ProjectCalendar, ProjectTimeline } from "./time-views";
 import { cn } from "@/components/ui/primitives";
 import { getPeople, getProject, getStatuses } from "@/lib/projects";
 import { getSession } from "@/lib/session";
+import { localDate } from "@/lib/time";
 
 export async function generateMetadata({ params }: { params: Promise<{ key: string }> }): Promise<Metadata> {
   return { title: (await params).key.toUpperCase() };
@@ -16,12 +18,14 @@ export async function generateMetadata({ params }: { params: Promise<{ key: stri
 const VIEWS = [
   { id: "list", label: "List" },
   { id: "board", label: "Board" },
+  { id: "calendar", label: "Calendar" },
+  { id: "timeline", label: "Timeline" },
 ] as const;
 
 export default async function ProjectPage({
   params, searchParams,
-}: { params: Promise<{ key: string }>; searchParams: Promise<{ view?: string }> }) {
-  const [{ key }, { view = "list" }] = await Promise.all([params, searchParams]);
+}: { params: Promise<{ key: string }>; searchParams: Promise<{ view?: string; month?: string }> }) {
+  const [{ key }, { view = "list", month: monthParam }] = await Promise.all([params, searchParams]);
   const session = await getSession();
   const detail = await getProject(key, session.profile.id);
   if (!detail) notFound();
@@ -31,7 +35,8 @@ export default async function ProjectPage({
     session.access.can("projects.write_all") || myRole === "owner" || myRole === "editor" ||
     (project.visibility !== "members" && !!project.department_id && session.access.can("projects.write", project.department_id));
   const canManageMembers = session.access.can("projects.write_all") || myRole === "owner";
-  const active = view === "board" ? "board" : "list";
+  const active = VIEWS.find((v) => v.id === view)?.id ?? "list";
+  const month = /^\d{4}-\d{2}$/.test(monthParam ?? "") ? monthParam! : localDate().slice(0, 7);
   const openCount = tasks.filter((t) => !t.completed_at && t.status?.category !== "canceled").length;
 
   return (
@@ -75,17 +80,15 @@ export default async function ProjectPage({
               {v.label}
             </Link>
           ))}
-          <span className="px-3 py-2 text-sm text-ink-2/60" title="Coming later in phase 2">Calendar · Timeline</span>
         </nav>
       </div>
 
       {canEdit && <NewTaskForm projectId={project.id} projectKey={project.key} statuses={statuses} people={people} />}
 
-      {active === "board" ? (
-        <Board tasks={tasks} statuses={statuses} projectKey={project.key} canEdit={canEdit} />
-      ) : (
-        <ListView tasks={tasks} statuses={statuses} projectKey={project.key} canEdit={canEdit} />
-      )}
+      {active === "board" && <Board tasks={tasks} statuses={statuses} projectKey={project.key} canEdit={canEdit} />}
+      {active === "list" && <ListView tasks={tasks} statuses={statuses} projectKey={project.key} canEdit={canEdit} />}
+      {active === "calendar" && <ProjectCalendar tasks={tasks} projectKey={project.key} month={month} />}
+      {active === "timeline" && <ProjectTimeline tasks={tasks} projectKey={project.key} month={month} />}
     </div>
   );
 }

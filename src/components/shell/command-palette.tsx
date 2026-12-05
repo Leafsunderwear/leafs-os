@@ -51,6 +51,8 @@ export function CommandPalette({ items }: { items: NavItem[] }) {
           <Command.Group heading="Actions" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-ink-2">
             <PaletteItem onSelect={() => go("/tasks?new=1")} label="New personal task" icon="tasks" />
             <PaletteItem onSelect={() => go("/projects?new=1")} label="New project" icon="folder" />
+            <PaletteItem onSelect={() => go("/calendar/new")} label="New event or meeting" icon="calendar" />
+            {items.some((i) => i.href === "/goals") && <PaletteItem onSelect={() => go("/goals?new=1")} label="New goal" icon="target" />}
             <PaletteItem onSelect={() => go("/profile")} label="Edit my profile" icon="users" />
           </Command.Group>
           <Command.Group heading="Go to" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-ink-2">

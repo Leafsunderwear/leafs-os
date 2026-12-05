@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getPeople } from "@/lib/projects";
 import { isPreview } from "@/lib/env";
 import { getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -161,8 +162,31 @@ export async function addComment(_prev: FormState, form: FormData): Promise<Form
   const identifier = z.string().parse(form.get("identifier"));
   const session = await getSession();
   const supabase = await createClient();
-  const { error } = await supabase.from("comments").insert({ entity_type: "task", entity_id: taskId, body: body.data, author_id: session.profile.id });
-  if (error) return { ok: false, message: "The comment could not be saved." };
+  const { data: comment, error } = await supabase.from("comments")
+    .insert({ entity_type: "task", entity_id: taskId, body: body.data, author_id: session.profile.id }).select("id").single();
+  if (error || !comment) return { ok: false, message: "The comment could not be saved." };
+  const mentioned = await resolveMentions(body.data, session.profile.id);
+  if (mentioned.length) {
+    // Mentions are a convenience: a failed insert must not lose the comment itself.
+    await supabase.from("comment_mentions").insert(mentioned.map((user_id) => ({ comment_id: comment.id, user_id })));
+  }
   revalidatePath(`/tasks/${identifier}`);
   return { ok: true, message: "" };
+}
+
+/** "@Sanne" or "@sanne.devries" → active people whose first name or e-mail local part matches. */
+async function resolveMentions(text: string, authorId: string): Promise<string[]> {
+  const handles = [...text.matchAll(/(^|\s)@([\p{L}][\p{L}.\-]{1,40})/gu)].map((m) => m[2].toLowerCase().replace(/[.\-]+$/, ""));
+  if (!handles.length) return [];
+  const people = await getPeople();
+  const ids = new Set<string>();
+  for (const h of handles) {
+    const hit = people.filter((p) => {
+      const first = (p.full_name ?? "").split(" ")[0]?.toLowerCase();
+      const local = p.email.split("@")[0].toLowerCase();
+      return first === h || local === h;
+    });
+    if (hit.length === 1 && hit[0].id !== authorId) ids.add(hit[0].id);
+  }
+  return [...ids];
 }

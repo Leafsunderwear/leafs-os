@@ -137,3 +137,72 @@ export interface Comment {
   created_at: string;
   author: Person | null;
 }
+
+export type CalendarKind = "meeting" | "event" | "deadline" | "launch" | "leave";
+export type CalendarScope = "personal" | "department" | "company";
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  description: string | null;
+  kind: CalendarKind;
+  calendar: CalendarScope;
+  department_id: string | null;
+  project_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  all_day: boolean;
+  location: string | null;
+  meeting_url: string | null;
+  created_by: string;
+  attendees: (Person & { response: "pending" | "accepted" | "declined" })[];
+}
+
+export interface ActionItem {
+  id: string;
+  title: string;
+  assignee_id: string | null;
+  due_date: string | null;
+  task_id: string | null;
+  task_identifier?: string | null;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  audience: "company" | "department";
+  department_id: string | null;
+  pinned: boolean;
+  published_at: string;
+  author: Person | null;
+}
+
+export type GoalStatus = "on_track" | "at_risk" | "off_track" | "done";
+
+export interface Goal {
+  id: string;
+  parent_id: string | null;
+  title: string;
+  description: string | null;
+  level: "company" | "department" | "personal";
+  department_id: string | null;
+  owner: Person | null;
+  owner_id: string;
+  period: string | null;
+  due_date: string | null;
+  unit: string;
+  start_value: number;
+  target_value: number;
+  current_value: number;
+  status: GoalStatus;
+}
+
+export interface GoalUpdate {
+  id: string;
+  value: number;
+  status: GoalStatus;
+  note: string | null;
+  created_at: string;
+  author: Person | null;
+}

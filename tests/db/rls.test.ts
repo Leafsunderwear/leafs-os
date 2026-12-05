@@ -292,4 +292,82 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
       expectDenied(sql("insert into comments (entity_type, entity_id, body) values ('task',$1,'hi')", [ids.mkt1])),
     );
   });
+
+  /* ---------- Calendar, announcements, goals, mentions ---------- */
+
+  async function asCommit<T>(user: string, fn: () => Promise<T>): Promise<T> {
+    await db.query("begin");
+    await db.query("set local role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub', $1, true)", [ids[user]]);
+    try { const r = await fn(); await db.query("commit"); return r; } catch (e) { await db.query("rollback"); throw e; }
+  }
+  const titles = async (table: string) => (await sql<{ title: string }>(`select title from ${table} order by title`)).map((r) => r.title);
+
+  it("company events are visible to staff but not to freelancers; invitees see theirs", async () => {
+    await asCommit("mitch", async () => {
+      await sql("insert into calendar_events (title, calendar, starts_at, ends_at) values ('Company kickoff','company', now(), now() + interval '1 hour')");
+      const ev = await sql<{ id: string }>("insert into calendar_events (title, calendar, department_id, starts_at, ends_at) values ('Creative review','department',$1, now(), now() + interval '1 hour') returning id", [ids.creative]);
+      ids.creativeReview = ev[0].id;
+      await sql("insert into event_attendees (event_id, user_id) values ($1,$2)", [ids.creativeReview, ids.jordy]);
+    });
+    expect(await as("eva", () => titles("calendar_events"))).toEqual(["Company kickoff", "Creative review"]);
+    expect(await as("sanne", () => titles("calendar_events"))).toEqual(["Company kickoff"]);
+    expect(await as("jordy", () => titles("calendar_events"))).toEqual(["Creative review"]);
+    const n = await as("jordy", () => sql<{ type: string }>("select type from notifications where type='event.invited'"));
+    expect(n).toHaveLength(1);
+  });
+
+  it("only permitted roles write to the company calendar", async () => {
+    await as("eva", () => expectDenied(sql("insert into calendar_events (title, calendar, starts_at, ends_at) values ('x','company', now(), now())")));
+    await as("jordy", () => expectDenied(sql("insert into calendar_events (title, calendar, department_id, starts_at, ends_at) values ('x','department',$1, now(), now())", [ids.creative])));
+    await as("eva", async () => {
+      expect(await sql("insert into calendar_events (title, starts_at, ends_at) values ('Focus time', now(), now()) returning id")).toHaveLength(1);
+    });
+  });
+
+  it("attendees can add meeting notes and action items; others cannot", async () => {
+    await as("jordy", async () => {
+      expect(await sql("insert into action_items (event_id, title) values ($1,'Export v3') returning id", [ids.creativeReview])).toHaveLength(1);
+    });
+    await as("eva", () => expectDenied(sql("insert into action_items (event_id, title) values ($1,'x')", [ids.creativeReview])));
+  });
+
+  it("company announcements reach staff, not freelancers; only permitted roles publish", async () => {
+    await asCommit("mitch", () => sql("insert into announcements (title, body) values ('Welcome','Hello team')"));
+    expect(await as("eva", () => titles("announcements"))).toEqual(["Welcome"]);
+    expect(await as("jordy", () => titles("announcements"))).toEqual([]);
+    await as("eva", () => expectDenied(sql("insert into announcements (title, body) values ('x','y')")));
+  });
+
+  it("goals: company goals readable by staff, editable by goal writers; updates move progress", async () => {
+    const goal = await asCommit("mitch", () =>
+      sql<{ id: string }>("insert into goals (title, level, owner_id, target_value, unit) values ('Q1 revenue','company',$1,100000,'€') returning id", [ids.mitch]));
+    ids.goal = goal[0].id;
+    expect(await as("eva", () => titles("goals"))).toEqual(["Q1 revenue"]);
+    expect(await as("jordy", () => titles("goals"))).toEqual([]);
+    await as("eva", async () => {
+      const r = await sql("update goals set target_value = 1 where id=$1 returning id", [ids.goal]);
+      expect(r).toHaveLength(0);
+    });
+    await as("eva", () => expectDenied(sql("insert into goal_updates (goal_id, value, status) values ($1, 5, 'on_track')", [ids.goal])));
+    await asCommit("mitch", () => sql("insert into goal_updates (goal_id, value, status) values ($1, 42000, 'at_risk')", [ids.goal]));
+    const g = await sql<{ current_value: string; status: string }>("select current_value, status from goals where id=$1", [ids.goal]);
+    expect(g[0]).toEqual({ current_value: "42000", status: "at_risk" });
+    await as("eva", async () => {
+      expect(await sql("insert into goals (title, level, owner_id, target_value) values ('Learn Figma','personal',$1,100) returning id", [ids.eva])).toHaveLength(1);
+    });
+  });
+
+  it("a mention notifies only people who can read the task", async () => {
+    await asCommit("mitch", async () => {
+      const c = await sql<{ id: string }>("insert into comments (entity_type, entity_id, body) values ('task',$1,'@Eva @Sanne check this') returning id", [ids.cre2]);
+      await sql("insert into comment_mentions (comment_id, user_id) values ($1,$2),($1,$3)", [c[0].id, ids.eva, ids.sanne]);
+    });
+    expect(await as("eva", () => sql("select * from notifications where type='mention'"))).toHaveLength(1);
+    expect(await as("sanne", () => sql("select * from notifications where type='mention'"))).toHaveLength(0);
+  });
+
+  it("access-for-others helpers are not callable by users", async () => {
+    await as("eva", () => expectDenied(sql("select app.can_read_task_for($1,$2)", [ids.sanne, ids.cre1])));
+  });
 });

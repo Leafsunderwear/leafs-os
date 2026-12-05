@@ -21,7 +21,7 @@ export function CommentForm({ taskId, identifier, name }: { taskId: string; iden
           name="body"
           rows={3}
           required
-          placeholder="Write a comment… The creator and assignees are notified."
+          placeholder="Write a comment… Type @name to notify someone. The creator and assignees are notified too."
           onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") e.currentTarget.form?.requestSubmit(); }}
           className={cn(inputClass, "h-auto py-2 leading-relaxed")}
         />
