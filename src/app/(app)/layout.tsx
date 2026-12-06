@@ -4,14 +4,13 @@ import { Rail } from "@/components/shell/rail";
 import { Topbar } from "@/components/shell/topbar";
 import { Icon } from "@/components/ui/icon";
 import { MobileSearch } from "@/components/shell/mobile-search";
-import { getNotifications } from "@/lib/data";
+import { getUnreadCount } from "@/lib/data";
 import { visibleNav } from "@/lib/nav";
 import { getSession } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const session = await getSession();
+  const [session, unread] = await Promise.all([getSession(), getUnreadCount()]);
   const items = visibleNav(session.access);
-  const unread = (await getNotifications()).filter((n) => !n.read_at).length;
   const name = session.profile.full_name ?? session.profile.email;
 
   return (

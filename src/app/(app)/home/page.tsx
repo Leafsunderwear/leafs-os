@@ -8,6 +8,7 @@ import { KIND_STYLE } from "@/lib/calendar-style";
 import { bucketTasks, getMyOpenTasks, getNotifications, getRecentActivity } from "@/lib/data";
 import { getAnnouncements, getEvents, getGoals, getWorkload, goalProgress } from "@/lib/modules";
 import { getProjects } from "@/lib/projects";
+import { getCreatives } from "@/lib/studio";
 import { getSession } from "@/lib/session";
 import { addDays, formatDay, formatTime, localDate, zonedToUtc } from "@/lib/time";
 
@@ -33,14 +34,17 @@ export default async function HomePage() {
   const seesCompany = access.canAnywhere("company.read");
   const seesWorkload = access.canAny(["projects.read_all", "goals.write"]);
 
-  const [tasks, notifications, activity, events, goals, announcements, projects, workload] = await Promise.all([
+  const seesCreative = access.canAny(["creative.approve"]);
+  const [tasks, notifications, activity, events, goals, announcements, projects, workload, creatives] = await Promise.all([
     getMyOpenTasks(session), getNotifications(5), getRecentActivity(6),
     getEvents(dayStart, weekEnd),
     seesCompany ? getGoals() : Promise.resolve([]),
     seesCompany ? getAnnouncements(4) : Promise.resolve([]),
     getProjects(),
     seesWorkload ? getWorkload() : Promise.resolve([]),
+    seesCreative ? getCreatives() : Promise.resolve([]),
   ]);
+  const toReview = creatives.filter((c) => c.stage === "review" && c.latest_review === "pending");
 
   const b = bucketTasks(tasks);
   const focus = [...b.overdue, ...b.today];
@@ -59,6 +63,7 @@ export default async function HomePage() {
     meetings.length ? plural(meetings.length, "meeting") : null,
     b.overdue.length ? plural(b.overdue.length, "overdue task") : null,
     unread.length ? plural(unread.length, "unread notification") : null,
+    toReview.length ? plural(toReview.length, "creative") + " waiting for your review" : null,
   ].filter(Boolean) as string[];
 
   return (
@@ -73,6 +78,7 @@ export default async function HomePage() {
           <Link href="/tasks?new=1" className={buttonClass.secondary}>+ New task</Link>
           <Link href="/calendar/new" className={buttonClass.secondary}>+ New event</Link>
           <Link href="/inbox" className={buttonClass.secondary}>Open inbox</Link>
+          {toReview.length > 0 && <Link href="/creative" className={buttonClass.secondary}>Review creatives ({toReview.length})</Link>}
         </div>
       </section>
 
@@ -122,13 +128,15 @@ export default async function HomePage() {
           {notifications.length === 0 && <p className="text-sm text-ink-2">No notifications yet.</p>}
           <ul className="flex flex-col gap-3.5">
             {notifications.slice(0, 4).map((n) => (
-              <li key={n.id} className="flex gap-2.5">
-                <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-brand"}`} />
-                <span className="flex min-w-0 flex-col gap-0.5 leading-snug">
-                  <span className="text-sm">{n.title}</span>
-                  {n.body && <span className="line-clamp-2 text-xs text-ink-2">{n.body}</span>}
-                  <span className="text-xs text-ink-2">{relativeTime(n.created_at)}</span>
-                </span>
+              <li key={n.id}>
+                <Link href={n.entity_type ? `/open?n=${n.id}` : "/inbox"} prefetch={false} className="group flex gap-2.5">
+                  <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-brand"}`} />
+                  <span className="flex min-w-0 flex-col gap-0.5 leading-snug">
+                    <span className="text-sm group-hover:text-brand">{n.title}</span>
+                    {n.body && <span className="line-clamp-2 text-xs text-ink-2">{n.body}</span>}
+                    <span className="text-xs text-ink-2">{relativeTime(n.created_at)}</span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

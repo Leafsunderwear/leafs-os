@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { isPreview } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import type { Session } from "@/lib/session";
@@ -50,6 +51,14 @@ export async function getNotifications(limit = 30): Promise<Notification[]> {
   return (data ?? []) as Notification[];
 }
 
+/** Unread count for the rail badge: a head-only count query, no rows transferred. */
+export const getUnreadCount = cache(async (): Promise<number> => {
+  if (isPreview) return demo.demoNotifications.filter((n) => !n.read_at).length;
+  const supabase = await createClient();
+  const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  return count ?? 0;
+});
+
 const VERB_TEXT: Record<string, string> = {
   "task.created": "created",
   "task.status_changed": "changed the status of",
@@ -60,6 +69,13 @@ const VERB_TEXT: Record<string, string> = {
   "task.priority_changed": "changed the priority of",
   "project.created": "created project",
   "goal.updated": "posted progress on",
+  "wiki.created": "created the wiki page",
+  "creative.created": "created",
+  "creative.version_added": "uploaded a new version of",
+  "creative.approved": "approved",
+  "creative.changes_requested": "requested changes on",
+  "creative.pending": "reopened the review of",
+  "creative.stage_changed": "moved",
 };
 
 function activityObject(d: Record<string, unknown> | null) {

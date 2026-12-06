@@ -206,3 +206,92 @@ export interface GoalUpdate {
   created_at: string;
   author: Person | null;
 }
+
+/* ---------------- Wiki ---------------- */
+
+export interface WikiPageSummary {
+  id: string;
+  parent_id: string | null;
+  title: string;
+  department_id: string | null;
+  position: number;
+  updated_at: string;
+}
+
+export interface WikiPage extends WikiPageSummary {
+  body: string;
+  created_by: string;
+  updated_by: string | null;
+  editor: Person | null;
+}
+
+export interface WikiVersion {
+  id: string;
+  title: string;
+  body: string;
+  created_at: string;
+  editor: Person | null;
+}
+
+/* ---------------- Creative Studio ---------------- */
+
+export type CreativeStage = "idea" | "brief" | "production" | "review" | "approved" | "live" | "archived";
+export type CreativeFormat = "video" | "static" | "ugc" | "carousel" | "other";
+export type CreativeChannel = "meta" | "tiktok" | "email" | "website" | "other";
+export type ReviewStatus = "pending" | "approved" | "changes_requested";
+
+export interface Creative {
+  id: string;
+  number: number;
+  title: string;
+  stage: CreativeStage;
+  format: CreativeFormat;
+  channel: CreativeChannel;
+  product: string | null;
+  angle: string | null;
+  hook: string | null;
+  brief: string;
+  department_id: string | null;
+  project_id: string | null;
+  owner_id: string | null;
+  assignee_id: string | null;
+  owner: Person | null;
+  assignee: Person | null;
+  due_date: string | null;
+  live_url: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  version_count: number;
+  latest_review: ReviewStatus | null;
+}
+
+export interface CreativeVersion {
+  id: string;
+  version: number;
+  storage_path: string | null;
+  external_url: string | null;
+  file_name: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  note: string | null;
+  review_status: ReviewStatus;
+  decided_at: string | null;
+  decider: Person | null;
+  uploader: Person | null;
+  created_at: string;
+  /** Short-lived signed URL for files in storage; null for external links. */
+  url: string | null;
+}
+
+export interface CreativeComment {
+  id: string;
+  version_id: string | null;
+  body: string;
+  timecode: number | null;
+  pos_x: number | null;
+  pos_y: number | null;
+  resolved_at: string | null;
+  created_at: string;
+  author: Person | null;
+}

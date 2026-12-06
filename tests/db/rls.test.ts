@@ -370,4 +370,57 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
   it("access-for-others helpers are not callable by users", async () => {
     await as("eva", () => expectDenied(sql("select app.can_read_task_for($1,$2)", [ids.sanne, ids.cre1])));
   });
+  it("wiki: company pages for staff, department pages for that department, history on edits", async () => {
+    await asCommit("mitch", async () => {
+      ids.wikiHandbook = (await sql<{ id: string }>("insert into wiki_pages (title, body) values ('Handbook','v1') returning id"))[0].id;
+      await sql("insert into wiki_pages (title, department_id) values ('Creative SOP',$1)", [ids.creative]);
+      await sql("insert into wiki_pages (title, department_id) values ('CS macros',$1)", [ids.cs]);
+    });
+    expect(await as("eva", () => titles("wiki_pages"))).toEqual(["Creative SOP", "Handbook"]);
+    expect(await as("sanne", () => titles("wiki_pages"))).toEqual(["CS macros", "Handbook"]);
+    expect(await as("jordy", () => titles("wiki_pages"))).toEqual([]);
+    // Eva may read but not write company pages.
+    await as("eva", async () => {
+      expect(await sql("update wiki_pages set body='hacked' where id=$1 returning id", [ids.wikiHandbook])).toHaveLength(0);
+    });
+    await as("eva", () => expectDenied(sql("insert into wiki_pages (title) values ('x')")));
+    await asCommit("nick", () => sql("update wiki_pages set body='v2' where id=$1", [ids.wikiHandbook]));
+    const versions = await as("eva", () => sql<{ body: string }>("select body from wiki_page_versions where page_id=$1", [ids.wikiHandbook]));
+    expect(versions.map((v) => v.body)).toEqual(["v1"]);
+  });
+
+  it("creatives: department sees the pipeline, an assigned freelancer sees only his creative", async () => {
+    await asCommit("mitch", async () => {
+      ids.cr1 = (await sql<{ id: string }>("insert into creatives (title, department_id, assignee_id, owner_id) values ('50 washes edit',$1,$2,$3) returning id", [ids.creative, ids.jordy, ids.mitch]))[0].id;
+      await sql("insert into creatives (title, department_id) values ('Anti-chafe static',$1)", [ids.creative]);
+    });
+    expect(await as("eva", () => titles("creatives"))).toEqual(["50 washes edit", "Anti-chafe static"]);
+    expect(await as("jordy", () => titles("creatives"))).toEqual(["50 washes edit"]);
+    expect(await as("sanne", () => titles("creatives"))).toEqual([]);
+    expect(await as("jordy", () => sql("select * from notifications where type='creative.assigned'"))).toHaveLength(1);
+  });
+
+  it("review: maker uploads a version, only approvers decide, decisions notify the maker", async () => {
+    await asCommit("jordy", () => sql("insert into creative_versions (creative_id, storage_path) values ($1, $2)", [ids.cr1, ids.cr1 + "/v1.mp4"]));
+    const v = await sql<{ id: string; version: number }>("select id, version from creative_versions where creative_id=$1", [ids.cr1]);
+    expect(v[0].version).toBe(1);
+    expect((await sql<{ stage: string }>("select stage from creatives where id=$1", [ids.cr1]))[0].stage).toBe("review");
+    expect(await as("mitch", () => sql("select * from notifications where type='creative.review_requested'"))).toHaveLength(1);
+    // The freelancer cannot approve his own work.
+    await as("jordy", async () => {
+      expect(await sql("update creative_versions set review_status='approved' where id=$1 returning id", [v[0].id])).toHaveLength(0);
+    });
+    await asCommit("jordy", () => sql("insert into creative_comments (creative_id, version_id, body, timecode) values ($1,$2,'Logo too late?', 3.5)", [ids.cr1, v[0].id]));
+    await asCommit("mitch", () => sql("update creative_versions set review_status='changes_requested' where id=$1", [v[0].id]));
+    expect((await sql<{ stage: string }>("select stage from creatives where id=$1", [ids.cr1]))[0].stage).toBe("production");
+    expect(await as("jordy", () => sql("select * from notifications where type='creative.changes_requested'"))).toHaveLength(1);
+    await as("sanne", () => expectDenied(sql("insert into creative_comments (creative_id, body) values ($1,'x')", [ids.cr1])));
+  });
+
+  it("creative files: only people who can see the creative read or upload its files", async () => {
+    await asCommit("jordy", () => sql("insert into storage.objects (bucket_id, name) values ('creatives', $1 || '/cut.mp4')", [ids.cr1]));
+    expect(await as("eva", () => sql("select name from storage.objects"))).toHaveLength(1);
+    expect(await as("sanne", () => sql("select name from storage.objects"))).toHaveLength(0);
+    await as("sanne", () => expectDenied(sql("insert into storage.objects (bucket_id, name) values ('creatives', $1 || '/x.mp4')", [ids.cr1])));
+  });
 });

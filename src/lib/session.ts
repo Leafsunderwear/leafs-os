@@ -26,14 +26,13 @@ export const getSession = cache(async (): Promise<Session> => {
   const userId = claims?.claims?.sub;
   if (!userId) redirect("/login");
 
-  const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).single<Profile>();
+  // Profile and roles only depend on the user id: fetch them together.
+  const [{ data: profile }, { data: rows }] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", userId).single<Profile>(),
+    supabase.from("user_roles").select("department_id, roles(name, role_permissions(permission_key))").eq("user_id", userId),
+  ]);
   if (!profile) redirect("/login");
   if (profile.status !== "active") redirect("/deactivated");
-
-  const { data: rows } = await supabase
-    .from("user_roles")
-    .select("department_id, roles(name, role_permissions(permission_key))")
-    .eq("user_id", userId);
 
   type Row = { department_id: string | null; roles: { name: string; role_permissions: { permission_key: string }[] } | null };
   const grants: Grant[] = [];
