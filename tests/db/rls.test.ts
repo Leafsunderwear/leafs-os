@@ -423,4 +423,15 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     expect(await as("sanne", () => sql("select name from storage.objects"))).toHaveLength(0);
     await as("sanne", () => expectDenied(sql("insert into storage.objects (bucket_id, name) values ('creatives', $1 || '/x.mp4')", [ids.cr1])));
   });
+  it("AI studio: only roles with studio.use see or write studio records and files", async () => {
+    await asCommit("mitch", async () => {
+      await sql("insert into studio_projects (id, doc) values ('abcdefgh1234', '{}'::jsonb)");
+      await sql("insert into storage.objects (bucket_id, name) values ('studio', 'abcdefgh1234.png')");
+    });
+    expect(await as("nick", () => sql("select id from studio_projects"))).toHaveLength(1);
+    expect(await as("eva", () => sql("select id from studio_projects"))).toHaveLength(0);
+    expect(await as("jordy", () => sql("select name from storage.objects where bucket_id='studio'"))).toHaveLength(0);
+    await as("eva", () => expectDenied(sql("insert into studio_projects (id, doc) values ('zzzzzzzz9999', '{}'::jsonb)")));
+    await as("eva", () => expectDenied(sql("insert into storage.objects (bucket_id, name) values ('studio', 'x.png')")));
+  });
 });

@@ -2,7 +2,7 @@ import type { Access } from "./permissions";
 
 export type IconName =
   | "home" | "tasks" | "inbox" | "calendar" | "chart" | "folder" | "film" | "megaphone"
-  | "headset" | "box" | "lock" | "book" | "image" | "users" | "shield" | "target" | "news";
+  | "headset" | "box" | "lock" | "book" | "image" | "users" | "shield" | "target" | "news" | "sparkles";
 
 export interface NavItem {
   label: string;
@@ -25,6 +25,7 @@ export const NAV: NavItem[] = [
   { label: "Announcements", href: "/announcements", icon: "news", anyOf: ["company.read"], group: "company" },
   { label: "Projects", href: "/projects", icon: "folder", anyOf: [], group: "work" },
   { label: "Creative Studio", href: "/creative", icon: "film", anyOf: ["creative.read", "creative.read_assigned"], group: "departments" },
+  { label: "AI Studio", href: "/studio", icon: "sparkles", anyOf: ["studio.use"], group: "departments" },
   { label: "Marketing", href: "/m/marketing", icon: "megaphone", anyOf: ["marketing.read"], phase: 6, group: "departments" },
   { label: "Customer Success", href: "/m/customer-success", icon: "headset", anyOf: ["cs.read"], phase: 6, group: "departments" },
   { label: "Operations", href: "/m/operations", icon: "box", anyOf: ["ops.read", "ops.read_stock"], phase: 6, group: "departments" },

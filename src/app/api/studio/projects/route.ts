@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { BriefSchema } from "@/lib/studio/shared/brief";
+import { mutate, newId, read } from "@/lib/studio/server/store";
+import { startJob } from "@/lib/studio/server/jobs";
+import { studio } from "@/lib/studio/server/guard";
+import type { Project } from "@/lib/studio/shared/models";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
+
+export async function GET() {
+  return studio({ allProjects: true }, async () => {
+  const db = read();
+  const list = Object.values(db.projects)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .map((p) => {
+      const versions = Object.values(db.versions).filter((v) => v.projectId === p.id).sort((a, b) => b.number - a.number);
+      const jobs = Object.values(db.jobs).filter((j) => j.projectId === p.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return {
+        ...p,
+        versionCount: versions.length,
+        thumbnailAssetId: versions[0]?.selectedAssetId ?? p.brief.source_asset_ids[0],
+        lastJobStatus: jobs[0]?.status,
+      };
+    });
+  return NextResponse.json(list);
+  });
+}
+
+export async function POST(req: Request) {
+  const body = await req.json();
+  const parsed = BriefSchema.safeParse(body.brief);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Brief is not valid", issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) }, { status: 422 });
+  }
+  const brief = parsed.data;
+  const refIds = [...brief.source_asset_ids, ...brief.reference_asset_ids, ...(brief.mask_asset_id ? [brief.mask_asset_id] : []), ...(brief.ad.reference_ad_asset_id ? [brief.ad.reference_ad_asset_id] : [])];
+  return studio({ assetIds: refIds }, async () => {
+  const db = read();
+  for (const id of [...brief.source_asset_ids, ...brief.reference_asset_ids, ...(brief.mask_asset_id ? [brief.mask_asset_id] : []), ...(brief.ad.reference_ad_asset_id ? [brief.ad.reference_ad_asset_id] : [])]) {
+    if (!db.assets[id]) return NextResponse.json({ error: `Asset ${id} not found` }, { status: 422 });
+  }
+  const now = new Date().toISOString();
+  const project: Project = { id: newId(), name: brief.project_name, brief, createdAt: now, updatedAt: now, approval: "draft" };
+  await mutate((d) => {
+    d.projects[project.id] = project;
+    for (const id of brief.source_asset_ids) if (d.assets[id] && !d.assets[id].projectId) d.assets[id].projectId = project.id;
+  });
+  const input = brief.editing_operation === "ad_layout" ? brief.ad.reference_ad_asset_id : brief.source_asset_ids[0];
+  const job = await startJob(project.id, brief, input);
+  return NextResponse.json({ project, job });
+  });
+}

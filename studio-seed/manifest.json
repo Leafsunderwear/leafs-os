@@ -1,0 +1,51 @@
+{
+  "assets": [
+    {
+      "file": "products/boxer_black_on_model.jpg",
+      "kind": "product_ref",
+      "productIds": [
+        "boxer_black"
+      ],
+      "mime": "image/jpeg",
+      "width": 1254,
+      "height": 1254,
+      "tags": [
+        "on_model",
+        "front"
+      ]
+    },
+    {
+      "file": "products/boxer_green_on_model.jpg",
+      "kind": "product_ref",
+      "productIds": [
+        "boxer_green"
+      ],
+      "mime": "image/jpeg",
+      "width": 1254,
+      "height": 1254,
+      "tags": [
+        "on_model",
+        "front"
+      ]
+    },
+    {
+      "file": "brand/logo_black.png",
+      "kind": "brand_logo",
+      "logoVariant": "on_light",
+      "mime": "image/png",
+      "width": 1470,
+      "height": 440
+    },
+    {
+      "file": "brand/logo_white.png",
+      "kind": "brand_logo",
+      "logoVariant": "on_dark",
+      "mime": "image/png",
+      "width": 1470,
+      "height": 440,
+      "tags": [
+        "approved_white_variant"
+      ]
+    }
+  ]
+}

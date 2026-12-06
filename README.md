@@ -56,3 +56,15 @@ TEST_DATABASE_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres npm
 
 Colours from the Brand Book 2026: Leafs Green `#005c28`, Midnight `#1a1a1a`, white. Font: Manrope until the licensed Mont webfont is added (`--font-sans` in `src/app/globals.css`).
 The logo is loaded from the webshop's theme assets; copy the approved files into `public/brand/` and set `NEXT_PUBLIC_LOGO_BLACK_URL` / `NEXT_PUBLIC_LOGO_WHITE_URL`.
+
+## AI Studio
+
+Generate and edit LEAFS images, ads and banners with AI (formerly the standalone `leafs-creative-studio`).
+
+- Pages under `/studio`, API under `/api/studio/*`, engine in `src/lib/studio` (catalog, brief, planner, job runner, exact `sharp` operations, fal.ai and Claude providers).
+- Access: permission `studio.use` (founders; department managers and creative strategists by default). RLS enforces it on the `studio_*` tables and the private `studio` bucket.
+- Storage: records as JSON documents in `studio_assets/projects/versions/jobs/settings`; files in bucket `studio` (`<asset id>.<ext>`). Browser uploads go straight to `uploads/…` and are converted and registered by the server.
+- Jobs run after the response with `after()` (max 5 minutes on Vercel); the UI polls `/api/studio/jobs/:id`. A job still running after 6 minutes is marked failed.
+- "Send to review" copies an image into the Creative Studio as a new version of a creative.
+- Seed files (logo, product photos, Montserrat fallback font) are in `studio-seed/` and imported on first use.
+- Env: `FAL_KEY`, `ANTHROPIC_API_KEY` (server only).
