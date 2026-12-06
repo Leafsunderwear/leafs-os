@@ -3,8 +3,9 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "@/lib/env";
 
 /**
- * Service-role client. Bypasses RLS, so it is used only for the few operations Supabase Auth
- * requires it for (sending invitations), and only after the caller's permission was checked.
+ * Service-role client. Bypasses RLS, so it is used only where no user session exists or Supabase
+ * Auth requires it: sending invitations, blocking deactivated accounts, and the daily Command Center
+ * sync (cron), always after the caller was checked (permission or CRON_SECRET).
  * The key never reaches the browser: this module is server-only.
  */
 export function createAdminClient() {

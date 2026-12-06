@@ -20,6 +20,10 @@
   --warning-border: #efdcb0;
   --warning-text: #7a5a12;
   --positive: #1d6b3a;
+  /* Charts (validated with the dataviz validator: CVD + contrast, light and dark) */
+  --chart-1: #1f7a45;
+  --chart-2: #f47230;
+  --chart-prev: #9aa29e;
   color-scheme: light;
 }
 
@@ -41,6 +45,9 @@
   --warning-border: #5a4a26;
   --warning-text: #f2c46d;
   --positive: #4cc27e;
+  --chart-1: #3fae6a;
+  --chart-2: #e76624;
+  --chart-prev: #6b736f;
   color-scheme: dark;
 }
 

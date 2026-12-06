@@ -68,3 +68,11 @@ Generate and edit LEAFS images, ads and banners with AI (formerly the standalone
 - "Send to review" copies an image into the Creative Studio as a new version of a creative.
 - Seed files (logo, product photos, Montserrat fallback font) are in `studio-seed/` and imported on first use.
 - Env: `FAL_KEY`, `ANTHROPIC_API_KEY` (server only).
+
+## Command Center & Customer Success
+
+- Daily sync (`/api/cron/sync`, Vercel Cron 04:00 UTC, `CRON_SECRET`) and "Sync now" for people with `commandcenter.read`. The first sync loads 90 days, later syncs refresh 14 days.
+- Shopify via ShopifyQL (sales, sessions, new vs returning, per product) and Admin GraphQL (stock per variant); token via client credentials grant of a Dev Dashboard app.
+- Klaviyo via metric aggregates on "Placed Order" (total, per attributed channel, per flow) and list sizes.
+- Commslayer via `/reports/daily` (overall and per contact reason). Conversations on `/customer-success` are read live and never stored.
+- Only aggregated numbers are stored (`metrics_daily`, `inventory_levels`, `integration_status`); RLS per source (`app.can_read_source`). Writes only by the service role.

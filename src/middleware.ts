@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth/callback", "/deactivated"];
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/deactivated", "/api/cron/"];
 
 /** Refreshes the Supabase session on every request and sends signed-out visitors to /login. */
 export async function middleware(request: NextRequest) {

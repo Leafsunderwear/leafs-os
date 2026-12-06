@@ -434,4 +434,16 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     await as("eva", () => expectDenied(sql("insert into studio_projects (id, doc) values ('zzzzzzzz9999', '{}'::jsonb)")));
     await as("eva", () => expectDenied(sql("insert into storage.objects (bucket_id, name) values ('studio', 'x.png')")));
   });
+  it("command center: figures per source only for the people allowed to see them", async () => {
+    await db.query("insert into metrics_daily (source, metric, date, value) values ('shopify','total_sales','2026-12-01',100),('commslayer','conversations','2026-12-01',5)");
+    await db.query("insert into inventory_levels (variant_id, product_title, available) values ('v1','Boxer',12)");
+    const sources = async (u: string) => (await as(u, () => sql<{ source: string }>("select distinct source from metrics_daily order by 1"))).map((r) => r.source);
+    expect(await sources("mitch")).toEqual(["commslayer", "shopify"]);
+    expect(await sources("sanne")).toEqual(["commslayer"]);       // CS agent in Customer Success
+    expect(await sources("eva")).toEqual([]);                     // employee in Creative
+    expect(await sources("jordy")).toEqual([]);                   // freelancer
+    expect(await as("sanne", () => sql("select * from inventory_levels"))).toHaveLength(1); // ops.read_stock
+    expect(await as("eva", () => sql("select * from inventory_levels"))).toHaveLength(0);
+    await as("mitch", () => expectDenied(sql("insert into metrics_daily (source, metric, date, value) values ('shopify','x','2026-12-01',1)")));
+  });
 });

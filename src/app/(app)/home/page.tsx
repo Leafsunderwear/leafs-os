@@ -3,11 +3,14 @@ import type { Metadata } from "next";
 import { GoalStatusBadge, ProgressBar, goalRange } from "@/components/goal-bits";
 import { personName } from "@/components/people";
 import { TaskList } from "@/components/task-list";
-import { Avatar, buttonClass, cn, PhaseNote, relativeTime, SectionLabel } from "@/components/ui/primitives";
+import { Avatar, buttonClass, cn, relativeTime, SectionLabel } from "@/components/ui/primitives";
 import { KIND_STYLE } from "@/lib/calendar-style";
 import { bucketTasks, getMyOpenTasks, getNotifications, getRecentActivity } from "@/lib/data";
 import { getAnnouncements, getEvents, getGoals, getWorkload, goalProgress } from "@/lib/modules";
-import { getProjects } from "@/lib/projects";
+import { getDepartments, getProjects } from "@/lib/projects";
+import { getHeadline } from "@/lib/command-center";
+import { change, fmt } from "@/lib/format";
+import { sourceVisibility } from "@/lib/visibility";
 import { getCreatives } from "@/lib/studio";
 import { getSession } from "@/lib/session";
 import { addDays, formatDay, formatTime, localDate, zonedToUtc } from "@/lib/time";
@@ -56,7 +59,7 @@ export default async function HomePage() {
   const topGoals = goals.filter((g) => !g.parent_id && (g.level === "company" || g.owner_id === profile.id)).slice(0, 4);
   const myProjects = projects.filter((p) => p.open > 0).slice(0, 5);
   const maxLoad = Math.max(1, ...workload.map((w) => w.open));
-  const canCommand = access.canAny(["commandcenter.read", "commandcenter.read_marketing"]);
+  const headline = await getHeadline(sourceVisibility(access, await getDepartments()));
 
   const summary = [
     `You have ${plural(b.today.length, "task")} due today`,
@@ -142,6 +145,24 @@ export default async function HomePage() {
           </ul>
         </div>
       </section>
+
+      {headline && headline.length > 0 && (
+        <section className="flex flex-col gap-3.5">
+          <div className="flex items-baseline justify-between"><h2 className="text-lg font-medium">Business · last 7 days</h2><Link href="/command-center?range=7" className="text-sm text-ink-2 hover:text-ink">Command Center →</Link></div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {headline.map((k) => {
+              const c = change(k.value, k.previous, k.format);
+              return (
+                <Link key={k.key} href={`/command-center?range=7&metric=${k.key}`} className="flex flex-col gap-1 rounded-lg border border-line p-4 hover:border-line-strong">
+                  <span className="text-xs text-ink-2">{k.label}</span>
+                  <span className="text-xl font-semibold tabular-nums">{fmt(k.value, k.format)}</span>
+                  {c && <span className={cn("text-xs", c.flat ? "text-ink-2" : c.up === k.goodWhenUp ? "text-positive" : "text-danger")}>{c.text} vs previous 7 days</span>}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Company: goals and announcements */}
       {seesCompany && (
@@ -238,9 +259,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {canCommand && (
-        <PhaseNote phase={5}>Revenue, orders, MER and stock appear here once Shopify and Meta Ads are connected. No numbers are shown until they are real.</PhaseNote>
-      )}
     </div>
   );
 }
