@@ -8,7 +8,9 @@ export function klaviyoConfigured() {
   return !!process.env.KLAVIYO_API_KEY;
 }
 
-async function call(path: string, init: { method?: string; body?: unknown } = {}) {
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function call(path: string, init: { method?: string; body?: unknown } = {}, attempt = 0): Promise<{ data: unknown; links?: { next?: string | null } }> {
   const r = await fetchJson(`${BASE}${path}`, {
     method: init.method ?? "GET",
     headers: {
@@ -19,6 +21,12 @@ async function call(path: string, init: { method?: string; body?: unknown } = {}
     },
     body: init.body ? JSON.stringify(init.body) : undefined,
   });
+  // Rate limited: wait as long as Klaviyo asks (capped) and try again, up to 4 times.
+  if (r.status === 429 && attempt < 4) {
+    const wait = Math.min(Number(r.headers.get("retry-after")) || 2 ** attempt * 2, 20);
+    await sleep(wait * 1000);
+    return call(path, init, attempt + 1);
+  }
   if (!r.ok) throw new Error(`Klaviyo ${path} failed (${r.status}): ${JSON.stringify(r.body).slice(0, 300)}`);
   return r.body as { data: unknown; links?: { next?: string | null } };
 }
@@ -96,10 +104,17 @@ export async function syncKlaviyo(from: string, to: string) {
 
   // List sizes (snapshot for today).
   const lists = await all<{ id: string; attributes: { name: string } }>("/lists?fields[list]=name");
+  // profile_count has a strict rate limit (about 1 per second), so go slowly and never let list sizes fail the sync.
+  let listErrors = 0;
   for (const l of lists.slice(0, 15)) {
-    const one = await call(`/lists/${l.id}?additional-fields[list]=profile_count&fields[list]=name,profile_count`);
-    push("list_profiles", to, (one.data as { attributes: { profile_count?: number } }).attributes.profile_count ?? 0, l.attributes.name);
+    try {
+      const one = await call(`/lists/${l.id}?additional-fields[list]=profile_count&fields[list]=name,profile_count`);
+      push("list_profiles", to, (one.data as { attributes: { profile_count?: number } }).attributes.profile_count ?? 0, l.attributes.name);
+    } catch {
+      listErrors++;
+    }
+    await sleep(1100);
   }
 
-  return { rows, details: { placed_order_metric: placed.id, lists: lists.length } };
+  return { rows, details: { placed_order_metric: placed.id, lists: lists.length, list_errors: listErrors } };
 }
