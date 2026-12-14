@@ -23,6 +23,18 @@ async function call(path: string, init: { method?: string; body?: unknown } = {}
   return r.body as { data: unknown; links?: { next?: string | null } };
 }
 
+/** Follows Klaviyo's cursor links so lists of metrics, flows or lists are complete. */
+async function all<T>(path: string, maxPages = 20): Promise<T[]> {
+  const out: T[] = [];
+  let next: string | null | undefined = path;
+  for (let i = 0; next && i < maxPages; i++) {
+    const res = await call(next.startsWith(BASE) ? next.slice(BASE.length) : next);
+    out.push(...(res.data as T[]));
+    next = res.links?.next;
+  }
+  return out;
+}
+
 type Agg = { data: { attributes: { dates: string[]; data: { dimensions: string[]; measurements: Record<string, number[]> }[] } } };
 
 async function aggregate(metricId: string, from: string, to: string, by?: string[]) {
@@ -53,12 +65,12 @@ export async function syncKlaviyo(from: string, to: string) {
   const rows: MetricRow[] = [];
   const push = (metric: string, date: string, value: unknown, dimension = "") => rows.push({ source: "klaviyo", metric, date, dimension, value: num(value) });
 
-  const metrics = (await call(`/metrics?filter=${encodeURIComponent('equals(name,"Placed Order")')}`)).data as { id: string; attributes: { name: string; integration?: { name?: string } } }[];
+  // /metrics can only be filtered on integration fields, so list them and pick "Placed Order" by name.
+  const metrics = (await all<{ id: string; attributes: { name: string; integration?: { name?: string } } }>("/metrics")).filter((m) => m.attributes.name === "Placed Order");
   const placed = metrics.find((m) => /shopify/i.test(m.attributes.integration?.name ?? "")) ?? metrics[0];
   if (!placed) throw new Error('No "Placed Order" metric in Klaviyo. Is the Shopify integration connected in Klaviyo?');
 
-  const flowsRes = await call("/flows?fields[flow]=name");
-  const flowName = new Map((flowsRes.data as { id: string; attributes: { name: string } }[]).map((f) => [f.id, f.attributes.name]));
+  const flowName = new Map((await all<{ id: string; attributes: { name: string } }>("/flows?fields[flow]=name")).map((f) => [f.id, f.attributes.name]));
 
   const [total, byChannel, byFlow] = await Promise.all([
     aggregate(placed.id, from, to),
@@ -83,7 +95,7 @@ export async function syncKlaviyo(from: string, to: string) {
   });
 
   // List sizes (snapshot for today).
-  const lists = (await call("/lists?fields[list]=name")).data as { id: string; attributes: { name: string } }[];
+  const lists = await all<{ id: string; attributes: { name: string } }>("/lists?fields[list]=name");
   for (const l of lists.slice(0, 15)) {
     const one = await call(`/lists/${l.id}?additional-fields[list]=profile_count&fields[list]=name,profile_count`);
     push("list_profiles", to, (one.data as { attributes: { profile_count?: number } }).attributes.profile_count ?? 0, l.attributes.name);
