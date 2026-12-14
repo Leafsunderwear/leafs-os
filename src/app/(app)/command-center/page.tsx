@@ -85,7 +85,7 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
             )}
             {canSee.shopify && (
               <Card title="New vs returning customers" note={`Share of orders, last ${range} days · Shopify`}>
-                {d.newVsReturning ? <ShareBar a={{ label: "New", value: d.newVsReturning.new }} b={{ label: "Returning", value: d.newVsReturning.returning }} /> : <p className="text-sm text-ink-2">No data yet.</p>}
+                {d.newVsReturning ? <ShareBar a={{ label: "New", value: d.newVsReturning.new }} b={{ label: "Returning", value: d.newVsReturning.returning }} /> : <p className="text-sm text-ink-2">No orders in this period.</p>}
               </Card>
             )}
             {canSee.klaviyo && (

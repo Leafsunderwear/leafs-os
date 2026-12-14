@@ -163,7 +163,9 @@ export async function getDashboard(range: number, canSee: Record<Source, boolean
   ].filter((k): k is Kpi => !!k);
 
   const units = new Map(d.breakdown("shopify", "product_units", cur).map((p) => [p.name, p.value]));
-  const nr = canSee.shopify && d.has("shopify", "new_customer_orders", cur) ? { new: S("new_customer_orders", cur), returning: S("returning_customer_orders", cur) } : null;
+  const nrRaw = canSee.shopify && d.has("shopify", "new_customer_orders", cur) ? { new: S("new_customer_orders", cur), returning: S("returning_customer_orders", cur) } : null;
+  // No orders in the period → no split to show (a 0/0 bar would read as "100% returning").
+  const nr = nrRaw && nrRaw.new + nrRaw.returning > 0 ? nrRaw : null;
   const sold = new Map(d.latestDims("shopify", "variant_units_30d", span(to, 7)).map((x) => [x.name, x.value]));
   const placed = K("placed_order_value", cur);
 
