@@ -4,6 +4,13 @@ export type IconName =
   | "home" | "tasks" | "inbox" | "calendar" | "chart" | "folder" | "film" | "megaphone"
   | "headset" | "box" | "lock" | "book" | "image" | "users" | "shield" | "target" | "news" | "sparkles";
 
+/** Sidebar sections, top to bottom. "settings" sits at the bottom of the rail and is for admins only. */
+export type NavGroup = "personal" | "insights" | "work" | "company" | "settings";
+
+export const GROUP_LABEL: Record<NavGroup, string> = {
+  personal: "", insights: "Insights", work: "Work", company: "Company", settings: "Settings",
+};
+
 export interface NavItem {
   label: string;
   href: string;
@@ -12,28 +19,27 @@ export interface NavItem {
   anyOf: string[];
   /** Roadmap phase in which the module becomes real; undefined = available now. */
   phase?: number;
-  group: "personal" | "company" | "work" | "departments" | "knowledge" | "people" | "admin";
+  group: NavGroup;
 }
 
 export const NAV: NavItem[] = [
   { label: "Home", href: "/home", icon: "home", anyOf: [], group: "personal" },
-  { label: "My tasks", href: "/tasks", icon: "tasks", anyOf: [], group: "personal" },
-  { label: "Inbox", href: "/inbox", icon: "inbox", anyOf: [], group: "personal" },
+  { label: "Tasks", href: "/tasks", icon: "tasks", anyOf: [], group: "personal" },
   { label: "Calendar", href: "/calendar", icon: "calendar", anyOf: [], group: "personal" },
-  { label: "Command Center", href: "/command-center", icon: "chart", anyOf: ["commandcenter.read", "commandcenter.read_marketing"], group: "company" },
-  { label: "Goals & KPIs", href: "/goals", icon: "target", anyOf: ["company.read"], group: "company" },
-  { label: "Announcements", href: "/announcements", icon: "news", anyOf: ["company.read"], group: "company" },
+  { label: "Data", href: "/command-center", icon: "chart", anyOf: ["commandcenter.read", "commandcenter.read_marketing"], group: "insights" },
+  { label: "Goals", href: "/goals", icon: "target", anyOf: ["company.read"], group: "insights" },
   { label: "Projects", href: "/projects", icon: "folder", anyOf: [], group: "work" },
-  { label: "Creative Studio", href: "/creative", icon: "film", anyOf: ["creative.read", "creative.read_assigned"], group: "departments" },
-  { label: "AI Studio", href: "/studio", icon: "sparkles", anyOf: ["studio.use"], group: "departments" },
-  { label: "Marketing", href: "/m/marketing", icon: "megaphone", anyOf: ["marketing.read"], phase: 6, group: "departments" },
-  { label: "Customer Success", href: "/customer-success", icon: "headset", anyOf: ["cs.read"], group: "departments" },
-  { label: "Operations", href: "/m/operations", icon: "box", anyOf: ["ops.read", "ops.read_stock"], phase: 6, group: "departments" },
-  { label: "Finance", href: "/m/finance", icon: "lock", anyOf: ["finance.read", "finance.read_department_budget"], phase: 6, group: "departments" },
-  { label: "Wiki", href: "/wiki", icon: "book", anyOf: ["wiki.read"], group: "knowledge" },
-  { label: "Asset Library", href: "/m/assets", icon: "image", anyOf: ["wiki.read"], phase: 4, group: "knowledge" },
-  { label: "People", href: "/people", icon: "users", anyOf: ["directory.read"], group: "people" },
-  { label: "Admin", href: "/admin/users", icon: "shield", anyOf: ["admin.users.read"], group: "admin" },
+  { label: "Creatives", href: "/creative", icon: "film", anyOf: ["creative.read", "creative.read_assigned"], group: "work" },
+  { label: "AI Studio", href: "/studio", icon: "sparkles", anyOf: ["studio.use"], group: "work" },
+  { label: "Marketing", href: "/m/marketing", icon: "megaphone", anyOf: ["marketing.read"], phase: 6, group: "work" },
+  { label: "Operations", href: "/m/operations", icon: "box", anyOf: ["ops.read", "ops.read_stock"], phase: 6, group: "company" },
+  { label: "Finance", href: "/m/finance", icon: "lock", anyOf: ["finance.read", "finance.read_department_budget"], phase: 6, group: "company" },
+  { label: "Wiki", href: "/wiki", icon: "book", anyOf: ["wiki.read"], group: "company" },
+  { label: "Assets", href: "/m/assets", icon: "image", anyOf: ["wiki.read"], phase: 4, group: "company" },
+  // Settings: admins only (feedback 14 Dec). Inbox, Announcements and Customer Success are off the menu for now;
+  // their pages still exist and notifications still show on Home.
+  { label: "People", href: "/people", icon: "users", anyOf: ["admin.users.read"], group: "settings" },
+  { label: "Admin", href: "/admin/users", icon: "shield", anyOf: ["admin.users.read"], group: "settings" },
 ];
 
 export const MODULE_INFO: Record<string, { title: string; phase: number; summary: string }> = {

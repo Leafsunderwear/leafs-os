@@ -29,7 +29,7 @@ async function getOpenCounts(): Promise<Map<string, number>> {
 }
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ dept?: string }> }) {
-  await requirePermission("directory.read");
+  await requirePermission("admin.users.read"); // People sits under Settings: admins only (feedback 14 Dec)
   const { dept = "all" } = await searchParams;
   const [people, departments, open] = await Promise.all([getDirectory(), getDepartments(), getOpenCounts()]);
   const deptName = new Map(departments.map((d) => [d.id, d.name]));
