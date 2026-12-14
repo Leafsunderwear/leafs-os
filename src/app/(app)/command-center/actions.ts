@@ -8,7 +8,7 @@ import { getSession } from "@/lib/session";
 /** "Sync now" for people who see the whole Command Center. The daily cron does the same at 05:00. */
 export async function syncNow(): Promise<{ ok: boolean; message: string }> {
   const session = await getSession();
-  if (!session.access.can("commandcenter.read")) return { ok: false, message: "Only people with the full Command Center can start a sync." };
+  if (!session.access.canAnywhere("commandcenter.read")) return { ok: false, message: "Only people with the full Command Center can start a sync." };
   if (isPreview) return { ok: false, message: "Preview mode: demonstration data is not synced." };
   const results = await runSync();
   revalidatePath("/command-center");

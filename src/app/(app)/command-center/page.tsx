@@ -33,7 +33,7 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
   const visibleSources = (Object.keys(canSee) as (keyof typeof canSee)[]).filter((s) => canSee[s]);
   const status = new Map(d.integrations.map((i) => [i.source, i]));
   const lastOk = d.integrations.map((i) => i.last_ok_at).filter(Boolean).sort().at(-1);
-  const full = session.access.can("commandcenter.read");
+  const full = session.access.canAnywhere("commandcenter.read");
 
   return (
     <div className="flex flex-col gap-8">
