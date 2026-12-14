@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getOnboardings } from "@/lib/operations";
 import type { Metadata } from "next";
 import { GoalStatusBadge, ProgressBar, goalRange } from "@/components/goal-bits";
 import { personName } from "@/components/people";
@@ -38,6 +39,7 @@ export default async function HomePage() {
   const seesWorkload = access.canAny(["projects.read_all", "goals.write"]);
 
   const seesCreative = access.canAny(["creative.approve"]);
+  const myOnboarding = (await getOnboardings()).find((o) => o.person_id === session.profile.id && !o.completed_at);
   const [tasks, notifications, activity, events, goals, announcements, projects, workload, creatives] = await Promise.all([
     getMyOpenTasks(session), getNotifications(5), getRecentActivity(6),
     getEvents(dayStart, weekEnd),
@@ -77,6 +79,13 @@ export default async function HomePage() {
         <p className="max-w-2xl text-base leading-relaxed text-ink-2">
           {summary.length > 1 ? `${summary.slice(0, -1).join(", ")} and ${summary.at(-1)}.` : `${summary[0]}.`}
         </p>
+        {myOnboarding && (
+          <Link href={`/operations/onboardings/${myOnboarding.id}`} className="flex max-w-xl items-center gap-4 rounded-lg border border-brand/40 bg-brand-tint/50 px-4 py-3 hover:border-brand">
+            <span className="flex flex-1 flex-col"><span className="text-sm font-medium">Your onboarding · {myOnboarding.template_title}</span>
+              <span className="text-xs text-ink-2">{myOnboarding.done} of {myOnboarding.total} steps done. Continue →</span></span>
+            <span className="h-1.5 w-28 overflow-hidden rounded-full bg-bg-muted"><span className="block h-full bg-brand" style={{ width: `${myOnboarding.total ? (myOnboarding.done / myOnboarding.total) * 100 : 0}%` }} /></span>
+          </Link>
+        )}
         <div className="mt-1.5 flex flex-wrap gap-2">
           <Link href="/tasks?new=1" className={buttonClass.secondary}>+ New task</Link>
           <Link href="/calendar/new" className={buttonClass.secondary}>+ New event</Link>

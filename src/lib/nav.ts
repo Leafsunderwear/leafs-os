@@ -31,9 +31,9 @@ export const NAV: NavItem[] = [
   { label: "Projects", href: "/projects", icon: "folder", anyOf: [], group: "work" },
   { label: "Creatives", href: "/creative", icon: "film", anyOf: ["creative.read", "creative.read_assigned"], group: "work" },
   { label: "AI Studio", href: "/studio", icon: "sparkles", anyOf: ["studio.use"], group: "work" },
-  { label: "Marketing", href: "/m/marketing", icon: "megaphone", anyOf: ["marketing.read"], phase: 6, group: "work" },
-  { label: "Operations", href: "/m/operations", icon: "box", anyOf: ["ops.read", "ops.read_stock"], phase: 6, group: "company" },
-  { label: "Finance", href: "/m/finance", icon: "lock", anyOf: ["finance.read", "finance.read_department_budget"], phase: 6, group: "company" },
+  { label: "Marketing", href: "/marketing", icon: "megaphone", anyOf: ["marketing.read", "marketing.write"], group: "work" },
+  { label: "Operations", href: "/operations", icon: "box", anyOf: ["ops.read", "ops.write"], group: "company" },
+  { label: "Finance", href: "/finance", icon: "lock", anyOf: ["finance.read", "finance.write"], group: "company" },
   { label: "Wiki", href: "/wiki", icon: "book", anyOf: ["wiki.read"], group: "company" },
   { label: "Assets", href: "/assets", icon: "image", anyOf: ["assets.read"], group: "company" },
   // Settings: admins only (feedback 14 Dec). Inbox, Announcements and Customer Success are off the menu for now;

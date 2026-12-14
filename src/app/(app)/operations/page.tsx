@@ -1,0 +1,120 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { KeyRound } from "lucide-react";
+import { NewTemplateButton, StartOnboarding } from "./onboarding-forms";
+import { ToolsTable } from "./tools-table";
+import { AvatarStack } from "@/components/people";
+import { cn } from "@/components/ui/primitives";
+import { isPreview } from "@/lib/env";
+import { getOnboardings, getTemplates, getTools } from "@/lib/operations";
+import { getPeople } from "@/lib/projects";
+import { getSession } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Operations" };
+
+const TABS = [{ id: "onboardings", label: "Onboardings" }, { id: "tools", label: "Tools & access" }] as const;
+
+export default async function OperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const session = await getSession();
+  const canRead = session.access.canAny(["ops.read", "ops.write"]);
+  const canWrite = session.access.canAnywhere("ops.write") && !isPreview;
+  const { tab: t } = await searchParams;
+  const tab = t === "tools" ? "tools" : "onboardings";
+  const [onboardings, templates, tools, people] = await Promise.all([getOnboardings(), canRead ? getTemplates() : [], canRead && tab === "tools" ? getTools() : [], getPeople()]);
+  // People without the Operations workspace only see their own onboarding.
+  if (!canRead) {
+    const mine = onboardings.find((o) => !o.completed_at) ?? onboardings[0];
+    if (mine) redirect(`/operations/onboardings/${mine.id}`);
+    redirect("/home");
+  }
+  const active = onboardings.filter((o) => !o.completed_at);
+  const done = onboardings.filter((o) => o.completed_at);
+  const monthly = tools.reduce((a, x) => a + (x.cost_monthly ?? 0), 0);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Operations</h1>
+        <p className="text-ink-2">Onboard new people step by step, and keep track of which tools we use, what they cost and who has access.</p>
+      </div>
+      <nav aria-label="Sections" className="flex flex-wrap gap-1 border-b border-line">
+        {TABS.map((x) => (
+          <Link key={x.id} href={`/operations?tab=${x.id}`} aria-current={tab === x.id ? "page" : undefined}
+            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === x.id ? "border-brand font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink")}>{x.label}</Link>
+        ))}
+        <Link href="/command-center?tab=stock" className="-mb-px border-b-2 border-transparent px-3 py-2 text-sm text-ink-2 hover:text-ink">Stock ↗</Link>
+      </nav>
+
+      {tab === "onboardings" ? (
+        <>
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold">In progress <span className="text-xs font-normal text-ink-2">{active.length}</span></h2>
+              {canWrite && templates.length > 0 && <StartOnboarding templates={templates} people={people} />}
+            </div>
+            {active.length === 0 ? <p className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-2">Nobody is onboarding right now.</p> : (
+              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {active.map((o) => {
+                  const pct = o.total ? Math.round((o.done / o.total) * 100) : 0;
+                  return (
+                    <li key={o.id}>
+                      <Link href={`/operations/onboardings/${o.id}`} className="flex flex-col gap-3 rounded-lg border border-line p-4 hover:border-line-strong hover:bg-bg-subtle">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="flex flex-col"><span className="font-medium">{o.person_name}</span><span className="text-xs text-ink-2">{o.template_title}</span></span>
+                          {o.buddy && <span className="flex items-center gap-1.5 text-xs text-ink-2">Buddy <AvatarStack people={[o.buddy]} size={20} /></span>}
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-bg-muted" role="img" aria-label={`${pct}% done`}><div className="h-full bg-brand" style={{ width: `${pct}%` }} /></div>
+                          <span className="text-xs tabular-nums text-ink-2">{o.done}/{o.total}</span>
+                        </div>
+                        <span className="text-xs text-ink-2">Started {new Date(`${o.start_date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold">Onboarding templates</h2>
+              {canWrite && <NewTemplateButton />}
+            </div>
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {templates.map((tpl) => (
+                <li key={tpl.id}>
+                  <Link href={`/operations/templates/${tpl.id}`} className="flex flex-col gap-1 rounded-lg border border-line p-4 hover:border-line-strong hover:bg-bg-subtle">
+                    <span className="font-medium">{tpl.title}</span>
+                    <span className="text-xs text-ink-2">{tpl.role_label ?? "Any role"} · {tpl.step_count} steps</span>
+                    {tpl.description && <span className="line-clamp-2 text-sm text-ink-body">{tpl.description}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {done.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-[15px] font-semibold">Completed</h2>
+              <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
+                {done.map((o) => (
+                  <li key={o.id}><Link href={`/operations/onboardings/${o.id}`} className="flex justify-between px-4 py-2.5 text-sm hover:bg-bg-subtle"><span>{o.person_name} · {o.template_title}</span><span className="text-ink-2">Completed</span></Link></li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex items-start gap-3 rounded-lg border border-line bg-bg-subtle px-4 py-3 text-sm text-ink-body">
+            <KeyRound size={16} className="mt-0.5 shrink-0 text-ink-2" />
+            <p>Passwords are never stored in LEAFS OS. Keep them in a password manager (1Password or Bitwarden Teams, with a shared vault per team) and note here <span className="font-medium">where</span> they live.</p>
+          </div>
+          <ToolsTable tools={tools} people={people} canWrite={canWrite} monthly={monthly} />
+        </>
+      )}
+    </div>
+  );
+}

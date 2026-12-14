@@ -473,4 +473,30 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     await as("mitch", () => expect(sql("update tasks set group_id = $1 where id = $2", [creGroup, ids.mkt1])).rejects.toThrow(/another board/));
     expect(await as("mitch", () => sql("update tasks set group_id = $1, start_date = '2026-12-01', due_date = '2026-12-05' where id = $2 returning id", [creGroup, ids.cre1]))).toHaveLength(1);
   });
+  it("operations, finance and marketing: each workspace only for its people; new hires see their own onboarding", async () => {
+    let tpl = "", step = "", run = "";
+    await asCommit("mitch", async () => {
+      tpl = (await sql<{ id: string }>("insert into onboarding_templates (title) values ('Video editor') returning id"))[0].id;
+      step = (await sql<{ id: string }>("insert into onboarding_steps (template_id, title) values ($1, 'Read the hub') returning id", [tpl]))[0].id;
+      run = (await sql<{ id: string }>("insert into onboardings (template_id, person_id, person_name) values ($1, $2, 'Jordy') returning id", [tpl, ids.jordy]))[0].id;
+      await sql("insert into onboarding_templates (title) values ('CS agent')");
+      await sql("insert into tools (name, credentials_location) values ('Shopify', '1Password › Shared')");
+      await sql("insert into finance_costs (name, category, amount, frequency) values ('Supabase', 'software', 25, 'monthly')");
+      await sql("insert into campaigns (name) values ('Launch Q1')");
+    });
+    // Jordy (freelancer) sees only his own onboarding and its template, and can tick its steps.
+    expect(await as("jordy", () => sql("select title from onboarding_templates"))).toEqual([{ title: "Video editor" }]);
+    expect(await as("jordy", () => sql("insert into onboarding_progress (onboarding_id, step_id) values ($1, $2) returning step_id", [run, step]))).toHaveLength(1);
+    expect(await as("jordy", () => sql("select * from tools"))).toHaveLength(0);
+    expect(await as("eva", () => sql("select * from tools"))).toHaveLength(1);                 // employee: ops.read
+    await as("eva", () => expectDenied(sql("insert into tools (name) values ('x')")));
+    // Finance: founders only.
+    expect(await as("eva", () => sql("select * from finance_costs"))).toHaveLength(0);
+    expect(await as("nick", () => sql("select * from finance_costs"))).toHaveLength(1);
+    await as("eva", () => expectDenied(sql("insert into finance_cash (date, kind, amount) values ('2026-12-01', 'balance', 1000)")));
+    // Marketing: employees read, cannot write; CS agents do not see campaigns.
+    expect(await as("eva", () => sql("select * from campaigns"))).toHaveLength(1);
+    expect(await as("sanne", () => sql("select * from campaigns"))).toHaveLength(0);
+    await as("eva", () => expectDenied(sql("insert into campaigns (name) values ('x')")));
+  });
 });

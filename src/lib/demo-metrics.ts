@@ -25,6 +25,7 @@ export function demoMetrics(from: string, to: string): Row[] {
     push("shopify", "conversion_rate", d, cr);
     push("shopify", "orders", d, orders);
     push("shopify", "total_sales", d, Math.round(total * 100) / 100);
+    push("shopify", "net_sales", d, Math.round((total / 1.21) * 100) / 100);
     const ret = Math.round(orders * (0.12 + rand(i + 5) * 0.1));
     push("shopify", "new_customer_orders", d, orders - ret);
     push("shopify", "returning_customer_orders", d, ret);

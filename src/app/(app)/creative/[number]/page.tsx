@@ -5,6 +5,7 @@ import { Brief, Details } from "./details";
 import { Review } from "./review";
 import { StagePicker } from "./stage-picker";
 import { ExternalLink } from "lucide-react";
+import { getCampaignOptions } from "@/lib/marketing";
 import { getPeople } from "@/lib/projects";
 import { getSession } from "@/lib/session";
 import { getCreative } from "@/lib/studio";
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ number: s
 export default async function CreativeDetailPage({ params }: { params: Promise<{ number: string }> }) {
   const n = Number((await params).number);
   if (!Number.isInteger(n) || n < 1) notFound();
-  const [session, detail, people] = await Promise.all([getSession(), getCreative(n), getPeople()]);
+  const [session, detail, people, campaigns] = await Promise.all([getSession(), getCreative(n), getPeople(), getCampaignOptions()]);
   if (!detail) notFound();
   const { creative: c, versions, comments } = detail;
   const me = session.profile.id;
@@ -50,7 +51,7 @@ export default async function CreativeDetailPage({ params }: { params: Promise<{
         <Brief creative={c} canEdit={canEdit} />
         <aside className="flex flex-col gap-4 lg:border-l lg:border-line lg:pl-8">
           <h2 className="text-[13px] font-semibold">Details</h2>
-          <Details creative={c} people={people} canEdit={canEdit} />
+          <Details creative={c} people={people} canEdit={canEdit} campaigns={campaigns} />
         </aside>
       </div>
     </div>

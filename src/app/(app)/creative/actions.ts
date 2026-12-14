@@ -71,6 +71,7 @@ const fieldSchema = z.discriminatedUnion("field", [
   z.object({ field: z.literal("owner_id"), value: optUuid }),
   z.object({ field: z.literal("assignee_id"), value: optUuid }),
   z.object({ field: z.literal("due_date"), value: dateOrEmpty }),
+  z.object({ field: z.literal("campaign_id"), value: optUuid }),
   z.object({ field: z.literal("live_url"), value: z.union([z.literal(""), z.null(), z.string().trim().url("Paste a full link, starting with https://").max(1000)]).transform((v) => v || null) }),
   z.object({ field: z.literal("brief"), value: z.string().max(100000) }),
 ]);

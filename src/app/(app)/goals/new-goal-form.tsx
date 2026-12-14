@@ -8,6 +8,14 @@ import type { Department, Goal, Person } from "@/lib/types";
 
 const label = "flex flex-col gap-1.5 text-xs font-medium text-ink-2";
 
+// Mirrors GOAL_METRICS (server) — this file runs in the browser.
+const METRICS = [
+  { id: "revenue", label: "Revenue (Shopify)", unit: "€" }, { id: "orders", label: "Orders (Shopify)", unit: "#" },
+  { id: "aov", label: "Average order value", unit: "€" }, { id: "conversion", label: "Conversion rate", unit: "%" },
+  { id: "sessions", label: "Sessions", unit: "#" }, { id: "email_revenue", label: "Email revenue (Klaviyo)", unit: "€" },
+  { id: "meta_spend", label: "Meta ad spend", unit: "€" }, { id: "roas", label: "ROAS (Meta)", unit: "×" }, { id: "mer", label: "MER (revenue ÷ Meta spend)", unit: "×" },
+];
+
 function currentQuarter() {
   const d = new Date();
   return `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
@@ -19,6 +27,8 @@ export function NewGoalForm({ open: initiallyOpen, departments, people, parents,
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const [level, setLevel] = useState(canCompany ? "company" : deptWritable.length ? "department" : "personal");
+  const [metric, setMetric] = useState("");
+  const [unit, setUnit] = useState("%");
   const [state, action, pending] = useActionState<FormState, FormData>(createGoal, { ok: false, message: "" });
   const depts = canCompany ? departments : departments.filter((d) => deptWritable.includes(d.id));
 
@@ -50,8 +60,18 @@ export function NewGoalForm({ open: initiallyOpen, departments, people, parents,
           </select>
         </label>
       </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className={label}>Track automatically <span className="font-normal">(optional)</span>
+          <select name="metric" value={metric} onChange={(e) => { setMetric(e.target.value); const m = METRICS.find((x) => x.id === e.target.value); if (m) setUnit(m.unit); }} className={inputClass}>
+            <option value="">No — I update progress myself</option>
+            {METRICS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </select>
+        </label>
+        {metric && <label className={label}>Count from<input name="metric_start" type="date" defaultValue={new Date().toISOString().slice(0, 10)} className={inputClass} /></label>}
+      </div>
+      {metric && <p className="-mt-2 text-xs text-ink-2">Progress follows the live figure from Data, counted from this date up to today (or the due date). Totals add up; rates like ROAS and conversion are over the whole period.</p>}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-        <label className={label}>Unit<input name="unit" defaultValue="%" maxLength={10} placeholder="€, %, #" className={inputClass} /></label>
+        <label className={label}>Unit<input name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={10} placeholder="€, %, #" className={inputClass} /></label>
         <label className={label}>Start<input name="start_value" type="number" step="any" defaultValue={0} required className={inputClass} /></label>
         <label className={label}>Target<input name="target_value" type="number" step="any" required className={inputClass} /></label>
         <label className={label}>Period<input name="period" defaultValue={currentQuarter()} maxLength={20} className={inputClass} /></label>

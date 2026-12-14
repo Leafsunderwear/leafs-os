@@ -1,4 +1,5 @@
 import "server-only";
+import { withLiveValues } from "@/lib/goal-metrics";
 import { isPreview } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionItem, Announcement, CalendarEvent, Goal, GoalUpdate, Person } from "@/lib/types";
@@ -59,10 +60,10 @@ const GOAL_SELECT = `*, owner:profiles!goals_owner_id_fkey(${PERSON})`;
 const num = (g: Goal): Goal => ({ ...g, start_value: Number(g.start_value), target_value: Number(g.target_value), current_value: Number(g.current_value) });
 
 export async function getGoals(): Promise<Goal[]> {
-  if (isPreview) return demo.demoGoals;
+  if (isPreview) return withLiveValues(demo.demoGoals);
   const supabase = await createClient();
   const { data } = await supabase.from("goals").select(GOAL_SELECT).is("archived_at", null).order("created_at");
-  return ((data ?? []) as unknown as Goal[]).map(num);
+  return withLiveValues(((data ?? []) as unknown as Goal[]).map(num));
 }
 
 export async function getGoal(id: string): Promise<{ goal: Goal; children: Goal[]; updates: GoalUpdate[] } | null> {
@@ -77,9 +78,10 @@ export async function getGoal(id: string): Promise<{ goal: Goal; children: Goal[
     supabase.from("goals").select(GOAL_SELECT).eq("parent_id", id).is("archived_at", null).order("created_at"),
     supabase.from("goal_updates").select(`id, value, status, note, created_at, author:profiles(${PERSON})`).eq("goal_id", id).order("created_at", { ascending: false }),
   ]);
+  const [goal, ...kids] = await withLiveValues([num(data as unknown as Goal), ...((children ?? []) as unknown as Goal[]).map(num)]);
   return {
-    goal: num(data as unknown as Goal),
-    children: ((children ?? []) as unknown as Goal[]).map(num),
+    goal,
+    children: kids,
     updates: ((updates ?? []) as unknown as GoalUpdate[]).map((u) => ({ ...u, value: Number(u.value) })),
   };
 }
@@ -89,7 +91,8 @@ export function goalProgress(g: Pick<Goal, "start_value" | "target_value" | "cur
   if (g.status === "done") return 100;
   const span = g.target_value - g.start_value;
   if (span === 0) return g.current_value === g.target_value ? 100 : 0;
-  return Math.max(0, Math.min(100, Math.round(((g.current_value - g.start_value) / span) * 100)));
+  // Floor, so a goal only shows 100% once the target is actually reached (2.49 of 2.5 is 99%, not 100%).
+  return Math.max(0, Math.min(100, Math.floor(((g.current_value - g.start_value) / span) * 100)));
 }
 
 /* ---------------- Workload ---------------- */

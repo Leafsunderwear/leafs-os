@@ -211,6 +211,12 @@ export interface Goal {
   target_value: number;
   current_value: number;
   status: GoalStatus;
+  /** Follows a live figure from the Command Center instead of manual updates. */
+  metric?: string | null;
+  metric_start?: string | null;
+  created_at?: string;
+  /** Set when current_value was just computed from live figures. */
+  live?: boolean;
 }
 
 export interface GoalUpdate {
@@ -274,6 +280,7 @@ export interface Creative {
   assignee: Person | null;
   due_date: string | null;
   live_url: string | null;
+  campaign_id?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;

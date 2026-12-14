@@ -9,7 +9,7 @@ export function fmt(v: number | null | undefined, f: Fmt, compact = false): stri
   switch (f) {
     case "eur": return compact && Math.abs(v) >= 10_000 ? `€${(v / 1000).toFixed(1).replace(".", ",")}k` : Math.abs(v) >= 1000 ? eur0.format(v) : eur2.format(v);
     case "int": return compact && Math.abs(v) >= 10_000 ? `${(v / 1000).toFixed(1).replace(".", ",")}k` : int.format(v);
-    case "pct": return `${(v * 100).toFixed(v < 0.1 ? 2 : 1).replace(".", ",")}%`;
+    case "pct": return `${(v * 100).toFixed(Math.abs(v) < 0.1 ? 2 : 1).replace(".", ",")}%`;
     case "decimal": return v.toFixed(2).replace(".", ",");
     case "times": return `${v.toFixed(2).replace(".", ",")}×`;
     case "duration": {

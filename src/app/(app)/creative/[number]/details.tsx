@@ -13,7 +13,7 @@ const field = "flex flex-col gap-1 text-xs font-medium text-ink-2";
 const control = cn(inputClass, "h-8 text-[13px]");
 
 /** Every field saves on change (selects, dates) or when you leave it (text). */
-export function Details({ creative, people, canEdit }: { creative: Creative; people: Person[]; canEdit: boolean }) {
+export function Details({ creative, people, canEdit, campaigns = [] }: { creative: Creative; people: Person[]; canEdit: boolean; campaigns?: { id: string; name: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -58,6 +58,14 @@ export function Details({ creative, people, canEdit }: { creative: Creative; peo
       <label className={field}>Due
         <input type="date" defaultValue={creative.due_date ?? ""} disabled={!canEdit} onChange={(e) => save("due_date", e.target.value)} className={control} />
       </label>
+      {campaigns.length > 0 && (
+        <label className={field}>Campaign
+          <select defaultValue={creative.campaign_id ?? ""} disabled={!canEdit} onChange={(e) => save("campaign_id", e.target.value)} className={control}>
+            <option value="">No campaign</option>
+            {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+      )}
       {text("product", "Product", "Boxer — Forest green")}
       {text("angle", "Angle", "Durability")}
       {text("hook", "Hook", "“50 washes later”")}

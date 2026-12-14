@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { CreativeBoard } from "./board";
 import { NewCreativeForm } from "./new-creative-form";
+import { Planning } from "./planning";
+import { getCampaigns } from "@/lib/marketing";
 import { personName } from "@/components/people";
 import { Avatar, cn, formatDue } from "@/components/ui/primitives";
 import { CHANNEL_LABEL, FORMAT_LABEL, REVIEW_LABEL, STAGES, STAGE_DOT, creativeId } from "@/lib/creative-meta";
@@ -11,9 +13,11 @@ import { getCreatives } from "@/lib/studio";
 
 export const metadata: Metadata = { title: "Creative Studio" };
 
-export default async function CreativePage({ searchParams }: { searchParams: Promise<{ view?: string; who?: string; format?: string; new?: string }> }) {
-  const { view = "board", who = "all", format = "all", new: openNew } = await searchParams;
-  const [session, all, people, departments] = await Promise.all([getSession(), getCreatives(), getPeople(), getDepartments()]);
+export default async function CreativePage({ searchParams }: { searchParams: Promise<{ view?: string; who?: string; format?: string; new?: string; week?: string; campaign?: string }> }) {
+  const { view = "planning", who = "all", format = "all", new: openNew, week = new Date().toISOString().slice(0, 10), campaign = "all" } = await searchParams;
+  const [session, allCreatives, people, departments, campaignList] = await Promise.all([getSession(), getCreatives(), getPeople(), getDepartments(), getCampaigns()]);
+  const all = campaign === "all" ? allCreatives : allCreatives.filter((c) => c.campaign_id === campaign);
+  const campaignMap = new Map(campaignList.map((c) => [c.id, { name: c.name, color: c.color }]));
   const me = session.profile.id;
   const creatives = all
     .filter((c) => who === "all" || (who === "mine" ? c.assignee_id === me || c.owner_id === me : c.assignee_id === who))
@@ -23,7 +27,7 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
   const today = new Date().toISOString().slice(0, 10);
   const inReview = all.filter((c) => c.stage === "review").length;
   const q = (patch: Record<string, string>) => {
-    const p = new URLSearchParams({ view, who, format, ...patch });
+    const p = new URLSearchParams({ view, who, format, campaign, ...(view === "planning" ? { week } : {}), ...patch });
     return `/creative?${p.toString()}`;
   };
   const chip = (active: boolean) => cn("rounded-full border px-3 py-1 text-xs", active ? "border-brand bg-brand-tint text-brand" : "border-line text-ink-2 hover:text-ink");
@@ -34,10 +38,10 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Creative Studio</h1>
-          <p className="text-ink-2">From idea to live ad: briefs, versions and review in one place.{inReview > 0 && <> <span className="font-medium text-ink">{inReview} waiting for review.</span></>}</p>
+          <p className="text-ink-2">Plan which creatives go live when, then take each from brief to approved: versions and review in one place.{inReview > 0 && <> <span className="font-medium text-ink">{inReview} waiting for review.</span></>}</p>
         </div>
         <nav aria-label="View" className="flex rounded-md border border-line p-0.5">
-          {[["board", "Pipeline"], ["list", "List"]].map(([id, label]) => (
+          {[["planning", "Planning"], ["board", "Pipeline"], ["list", "List"]].map(([id, label]) => (
             <Link key={id} href={q({ view: id })} aria-current={view === id ? "page" : undefined}
               className={cn("rounded px-3 py-1.5 text-sm", view === id ? "bg-bg-muted font-medium" : "text-ink-2 hover:text-ink")}>{label}</Link>
           ))}
@@ -56,12 +60,25 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
         <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
         <Link href={q({ format: "all" })} className={chip(format === "all")}>All formats</Link>
         {Object.entries(FORMAT_LABEL).map(([id, label]) => <Link key={id} href={q({ format: id })} className={chip(format === id)}>{label}</Link>)}
+        {campaignList.length > 0 && (
+          <>
+            <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
+            <Link href={q({ campaign: "all" })} className={chip(campaign === "all")}>All campaigns</Link>
+            {campaignList.filter((c) => c.status !== "cancelled").map((c) => (
+              <Link key={c.id} href={q({ campaign: c.id })} className={chip(campaign === c.id)}>
+                <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: c.color }} aria-hidden="true" />{c.name}
+              </Link>
+            ))}
+          </>
+        )}
       </div>
 
-      {all.length === 0 ? (
+      {allCreatives.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line-strong px-4 py-10 text-center text-ink-2">
           No creatives yet. Add your first idea: a working title and the angle is enough.
         </p>
+      ) : view === "planning" ? (
+        <Planning creatives={creatives} week={week} href={q} campaigns={campaignMap} />
       ) : view === "list" ? (
         <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full min-w-[760px] text-sm">

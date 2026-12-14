@@ -46,7 +46,7 @@ const g = (id: string, title: string, level: Goal["level"], owner: string, unit:
 
 export const demoGoals: Goal[] = [
   g("g1", "Reach €150k revenue in Q1", "company", "u-mitch", "€", 0, 150000, 41200, "on_track"),
-  g("g1a", "MER above 2.5 on Meta", "company", "u-mitch", "", 0, 2.5, 2.67, "on_track", { parent_id: "g1" }),
+  g("g1a", "MER above 2.5 on Meta", "company", "u-mitch", "×", 0, 2.5, 2.67, "on_track", { parent_id: "g1", metric: "mer", metric_start: "2026-12-01" }),
   g("g1b", "Launch 40 new creatives", "department", "u-mitch", "#", 0, 40, 11, "at_risk", { parent_id: "g1", department_id: "d-cre" }),
   g("g2", "Customer satisfaction 4.6+", "company", "u-nick", "★", 4.2, 4.6, 4.4, "at_risk"),
   g("g2a", "First response under 6 hours", "department", "u-sanne", "h", 24, 6, 6, "done", { parent_id: "g2", department_id: "d-cs" }),
