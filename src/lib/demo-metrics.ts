@@ -57,6 +57,19 @@ export function demoMetrics(from: string, to: string): Row[] {
     push("commslayer", "reason_conversations", d, Math.round(conv * 0.25), "Size & fit");
     push("commslayer", "reason_conversations", d, Math.round(conv * 0.15), "Return / exchange");
     push("commslayer", "reason_conversations", d, Math.round(conv * 0.1), "Green back in stock");
+    const spend = Math.round((260 + rand(i + 31) * 120) * trend);
+    const impressions = Math.round(spend / (7 + rand(i + 37) * 3) * 1000);
+    const purchases = Math.round(orders * (0.55 + rand(i + 41) * 0.2));
+    push("meta", "spend", d, spend);
+    push("meta", "impressions", d, impressions);
+    push("meta", "link_clicks", d, Math.round(impressions * (0.009 + rand(i + 43) * 0.005)));
+    push("meta", "purchases", d, purchases);
+    push("meta", "purchase_value", d, Math.round(purchases * aov * 100) / 100);
+    for (const [name, share, eff] of [["Prospecting — UGC hooks", 0.5, 0.8], ["Retargeting — 30d", 0.2, 1.9], ["Static tests — Q1", 0.3, 0.9]] as const) {
+      push("meta", "campaign_spend", d, spend * share, name);
+      push("meta", "campaign_purchases", d, purchases * share * eff, name);
+      push("meta", "campaign_purchase_value", d, purchases * share * eff * aov, name);
+    }
   }
   push("klaviyo", "list_profiles", to, 4820, "Newsletter");
   push("klaviyo", "list_profiles", to, 1310, "Back in stock — Green");
@@ -79,4 +92,5 @@ export const demoIntegrations: IntegrationState[] = [
   { source: "shopify", status: "ok", message: "Demonstration data", last_ok_at: ago(180), last_run_at: ago(180) },
   { source: "klaviyo", status: "ok", message: "Demonstration data", last_ok_at: ago(180), last_run_at: ago(180) },
   { source: "commslayer", status: "ok", message: "Demonstration data", last_ok_at: ago(180), last_run_at: ago(180) },
+  { source: "meta", status: "ok", message: "Demonstration data", last_ok_at: ago(180), last_run_at: ago(180) },
 ];

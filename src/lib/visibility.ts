@@ -8,5 +8,5 @@ export function sourceVisibility(access: Access, departments: Department[]): Rec
   const cs = departments.find((d) => d.slug === "customer-success")?.id;
   const all = access.canAnywhere("commandcenter.read");
   const marketing = all || access.canAnywhere("commandcenter.read_marketing");
-  return { shopify: marketing, klaviyo: marketing, commslayer: all || access.can("cs.read", cs) };
+  return { shopify: marketing, klaviyo: marketing, meta: marketing, commslayer: all || access.can("cs.read", cs) };
 }

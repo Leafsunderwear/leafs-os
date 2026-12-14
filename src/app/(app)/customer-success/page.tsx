@@ -26,7 +26,7 @@ export default async function CustomerSuccessPage({ searchParams }: { searchPara
   if (!canSee.commslayer) redirect("/home");
 
   const [dash, inbox] = await Promise.all([
-    getDashboard(range, { shopify: false, klaviyo: false, commslayer: true }),
+    getDashboard(range, { shopify: false, klaviyo: false, meta: false, commslayer: true }),
     commslayerLive() ? listConversations(status, sp.after).then((r) => ({ ...r, error: null as string | null })).catch((e: Error) => ({ rows: [], next: null, error: e.message })) : null,
   ]);
   const kpis = dash.kpis.filter((k) => CS_KPIS.includes(k.key));

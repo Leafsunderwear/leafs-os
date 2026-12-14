@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { addDays, localDate } from "@/lib/time";
 import { commslayerConfigured, syncCommslayer } from "./commslayer";
 import { klaviyoConfigured, syncKlaviyo } from "./klaviyo";
+import { metaConfigured, syncMeta } from "./meta";
 import { shopifyConfigured, syncShopify } from "./shopify";
 import type { MetricRow, Source, SyncResult } from "./types";
 
@@ -26,6 +27,7 @@ export async function runSync(only?: Source[]): Promise<SyncResult[]> {
     { source: "shopify", configured: shopifyConfigured(), run: (from) => syncShopify(from, to) },
     { source: "klaviyo", configured: klaviyoConfigured(), run: (from) => syncKlaviyo(from, to) },
     { source: "commslayer", configured: commslayerConfigured(), run: (from) => syncCommslayer(from, to) },
+    { source: "meta", configured: metaConfigured(), run: (from) => syncMeta(from, to) },
   ];
 
   const results = await Promise.all(jobs.filter((j) => !only || only.includes(j.source)).map(async (j): Promise<SyncResult> => {

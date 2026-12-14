@@ -1,4 +1,4 @@
-export type Source = "shopify" | "klaviyo" | "commslayer";
+export type Source = "shopify" | "klaviyo" | "commslayer" | "meta";
 
 export interface MetricRow {
   source: Source;

@@ -16,20 +16,32 @@ export const metadata: Metadata = { title: "Command Center" };
 export const maxDuration = 300;
 
 const RANGES = [7, 30, 90];
-const SOURCE_NAME = { shopify: "Shopify", klaviyo: "Klaviyo", commslayer: "Commslayer" } as const;
-const BAR_KPIS = new Set(["revenue", "orders", "sessions", "email", "tickets"]);
+const SOURCE_NAME = { shopify: "Shopify", klaviyo: "Klaviyo", commslayer: "Commslayer", meta: "Meta Ads" } as const;
+const BAR_KPIS = new Set(["revenue", "orders", "sessions", "email", "tickets", "meta_spend", "meta_value"]);
 
-export default async function CommandCenterPage({ searchParams }: { searchParams: Promise<{ range?: string; metric?: string }> }) {
+/** Report tabs: which headline numbers each one shows (only those with data appear). */
+const TABS = [
+  { id: "overview", label: "Overview", kpis: ["revenue", "orders", "aov", "conversion", "meta_spend", "mer", "email", "sessions"] },
+  { id: "ads", label: "Meta Ads", kpis: ["meta_spend", "meta_value", "roas", "mer", "cpa", "ctr", "cpm"] },
+  { id: "email", label: "Email", kpis: ["email"] },
+  { id: "stock", label: "Stock", kpis: [] },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+export default async function CommandCenterPage({ searchParams }: { searchParams: Promise<{ range?: string; metric?: string; tab?: string }> }) {
   const sp = await searchParams;
   const range = RANGES.includes(Number(sp.range)) ? Number(sp.range) : 30;
+  const tab: TabId = TABS.some((t) => t.id === sp.tab) ? (sp.tab as TabId) : "overview";
   const [session, departments] = await Promise.all([getSession(), getDepartments()]);
   const canSee = sourceVisibility(session.access, departments);
   if (!canSee.shopify && !canSee.commslayer && !canSee.klaviyo) redirect("/home");
   const d = await getDashboard(range, canSee);
-  // Support detail lives on the Customer Success page; the Command Center keeps the headline numbers.
-  d.kpis = d.kpis.filter((k) => !["resolution", "ai_share"].includes(k.key));
+  const allKpis = d.kpis;
+  const order = TABS.find((t) => t.id === tab)!.kpis as readonly string[];
+  d.kpis = order.map((key) => allKpis.find((k) => k.key === key)).filter((k): k is (typeof allKpis)[number] => !!k);
   const active = d.kpis.find((k) => k.key === sp.metric) ?? d.kpis[0];
-  const q = (patch: Record<string, string>) => `/command-center?${new URLSearchParams({ range: String(range), ...(active ? { metric: active.key } : {}), ...patch })}`;
+  const q = (patch: Record<string, string>) => `/command-center?${new URLSearchParams({ range: String(range), tab, ...(active ? { metric: active.key } : {}), ...patch })}`;
+  const tabHref = (t: TabId) => `/command-center?${new URLSearchParams({ range: String(range), tab: t })}`;
   const visibleSources = (Object.keys(canSee) as (keyof typeof canSee)[]).filter((s) => canSee[s]);
   const status = new Map(d.integrations.map((i) => [i.source, i]));
   const lastOk = d.integrations.map((i) => i.last_ok_at).filter(Boolean).sort().at(-1);
@@ -57,13 +69,25 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
 
       <Sources sources={visibleSources.map((s) => status.get(s) ?? { source: s, status: "never", message: null, last_ok_at: null, last_run_at: null })} />
 
-      {d.kpis.length === 0 ? (
+      <nav aria-label="Reports" className="flex flex-wrap gap-1 border-b border-line">
+        {TABS.filter((t) => (t.id !== "ads" || canSee.meta) && (t.id !== "email" || canSee.klaviyo) && (t.id !== "stock" || d.stock.length > 0 || canSee.shopify)).map((t) => (
+          <Link key={t.id} href={tabHref(t.id)} scroll={false} aria-current={tab === t.id ? "page" : undefined}
+            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === t.id ? "border-brand font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink")}>{t.label}</Link>
+        ))}
+      </nav>
+
+      {tab === "ads" && !canSee.meta ? null : tab === "ads" && !status.get("meta")?.last_ok_at && d.kpis.length === 0 ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-dashed border-line-strong px-5 py-8 text-sm text-ink-body">
+          <p className="font-medium text-ink">Meta Ads is not connected yet.</p>
+          <p className="text-ink-2">Once META_ACCESS_TOKEN and META_AD_ACCOUNT_ID are set, the daily sync adds spend, ROAS, MER, cost per purchase and results per campaign here.</p>
+        </div>
+      ) : tab !== "stock" && d.kpis.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line-strong px-4 py-10 text-center text-ink-2">
           Nothing to show yet. Numbers appear after the first successful sync; nothing is estimated or made up.
         </p>
-      ) : (
+      ) : tab !== "stock" && (
         <>
-          <section aria-label="Key figures" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <section aria-label="Key figures" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
             {d.kpis.map((k) => <KpiTile key={k.key} k={k} range={range} active={k.key === active?.key} href={q({ metric: k.key })} />)}
           </section>
 
@@ -77,40 +101,89 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
             </section>
           )}
 
-          <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            {canSee.shopify && (
-              <Card title="Best sellers" note={`Total sales per product, last ${range} days · Shopify`}>
-                <BarList items={d.topProducts.map((p) => ({ name: p.name, value: p.value, note: `${fmt(p.units, "int")} pcs` }))} format="eur" />
-              </Card>
-            )}
-            {canSee.shopify && (
-              <Card title="New vs returning customers" note={`Share of orders, last ${range} days · Shopify`}>
-                {d.newVsReturning ? <ShareBar a={{ label: "New", value: d.newVsReturning.new }} b={{ label: "Returning", value: d.newVsReturning.returning }} /> : <p className="text-sm text-ink-2">No orders in this period.</p>}
-              </Card>
-            )}
-            {canSee.klaviyo && (
-              <Card title="Email" note={`Revenue Klaviyo attributes to flows, last ${range} days`}>
+          {tab === "overview" && (
+            <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              {canSee.shopify && (
+                <Card title="Best sellers" note={`Total sales per product, last ${range} days · Shopify`}>
+                  <BarList items={d.topProducts.map((p) => ({ name: p.name, value: p.value, note: `${fmt(p.units, "int")} pcs` }))} format="eur" />
+                </Card>
+              )}
+              {canSee.shopify && (
+                <Card title="New vs returning customers" note={`Share of orders, last ${range} days · Shopify`}>
+                  {d.newVsReturning ? <ShareBar a={{ label: "New", value: d.newVsReturning.new }} b={{ label: "Returning", value: d.newVsReturning.returning }} /> : <p className="text-sm text-ink-2">No orders in this period.</p>}
+                </Card>
+              )}
+              {canSee.meta && d.campaigns.length > 0 && (
+                <Card title="Ad spend per campaign" note={`Meta, last ${range} days`}>
+                  <BarList items={d.campaigns.slice(0, 6).map((c) => ({ name: c.name, value: c.spend, note: c.roas === null ? undefined : `ROAS ${fmt(c.roas, "times")}` }))} format="eur" />
+                  <Link href={tabHref("ads")} className="text-sm font-medium text-brand">Open Meta Ads report →</Link>
+                </Card>
+              )}
+            </section>
+          )}
+
+          {tab === "ads" && <Campaigns campaigns={d.campaigns} range={range} />}
+
+          {tab === "email" && (
+            <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <Card title="Revenue per flow" note={`Revenue Klaviyo attributes to flows, last ${range} days`}>
                 {d.emailShare !== null && <p className="text-sm"><span className="text-[20px] font-semibold tabular-nums">{fmt(d.emailShare, "pct")}</span> <span className="text-ink-2">of Klaviyo-tracked revenue came from email</span></p>}
-                <BarList items={d.flows} format="eur" empty="No flow revenue yet." />
+                <BarList items={d.flows} format="eur" empty="No flow revenue in this period." />
               </Card>
-            )}
-            {canSee.commslayer && (
-              <Card title="Why customers contact us" note={`Conversations per contact reason, last ${range} days · Commslayer`}>
-                <BarList items={d.reasons} format="int" empty="No contact reasons set on conversations yet." />
-                <Link href="/customer-success" className="text-sm font-medium text-brand">Open Customer Success →</Link>
-              </Card>
-            )}
-            {canSee.klaviyo && d.lists.length > 0 && (
               <Card title="Email lists" note="Profiles per list, latest count · Klaviyo">
-                <BarList items={d.lists} format="int" />
+                <BarList items={d.lists} format="int" empty="No lists yet." />
               </Card>
-            )}
-          </section>
+            </section>
+          )}
         </>
       )}
 
-      {d.stock.length > 0 && <Stock stock={d.stock} />}
+      {tab === "stock" && (d.stock.length > 0 ? <Stock stock={d.stock} /> : (
+        <p className="rounded-lg border border-dashed border-line-strong px-4 py-10 text-center text-ink-2">No stock figures yet. They arrive with the Shopify sync.</p>
+      ))}
+      {tab === "overview" && d.stock.some((s) => s.available <= 0 || (s.daysCover !== null && s.daysCover < 21)) && (
+        <Link href={tabHref("stock")} className="flex items-center gap-2 rounded-lg border border-warn-line bg-warn-bg px-4 py-3 text-sm text-warn-ink">
+          <AlertTriangle size={16} />
+          {(() => {
+            const out = d.stock.filter((s) => s.available <= 0).length;
+            const low = d.stock.filter((s) => s.available > 0 && s.daysCover !== null && s.daysCover < 21).length;
+            return `${out} ${out === 1 ? "variant" : "variants"} out of stock, ${low} to reorder soon. Open the stock report →`;
+          })()}
+        </Link>
+      )}
     </div>
+  );
+}
+
+function Campaigns({ campaigns, range }: { campaigns: Awaited<ReturnType<typeof getDashboard>>["campaigns"]; range: number }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-[15px] font-semibold">Campaigns</h2>
+        <span className="text-xs text-ink-2">Last {range} days, sorted by spend. Purchases and revenue as Meta attributes them (ad account&apos;s attribution setting).</span>
+      </div>
+      {campaigns.length === 0 ? <p className="text-sm text-ink-2">No campaign spend in this period.</p> : (
+        <div className="overflow-x-auto rounded-lg border border-line">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="bg-bg-subtle text-left text-xs text-ink-2">
+              <tr>{["Campaign", "Spend", "Purchases", "Revenue (Meta)", "ROAS", "Cost per purchase"].map((h, i) => <th key={h} className={cn("px-4 py-2 font-medium", i > 0 && "text-right")}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {campaigns.map((c) => (
+                <tr key={c.name} className="border-t border-line">
+                  <td className="max-w-xs truncate px-4 py-2.5" title={c.name}>{c.name}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{fmt(c.spend, "eur")}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-ink-body">{fmt(c.purchases, "int")}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-ink-body">{fmt(c.value, "eur")}</td>
+                  <td className="px-4 py-2.5 text-right font-medium tabular-nums">{fmt(c.roas, "times")}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-ink-body">{fmt(c.cpa, "eur")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 

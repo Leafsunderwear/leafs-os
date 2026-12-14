@@ -59,3 +59,35 @@ describe("Commslayer sync", () => {
     expect(out.details).toEqual({ account_id: 99, account_name: "LEAFS" });
   });
 });
+
+describe("Meta Ads sync", () => {
+  it("counts purchases once (omni first), pages through results and never leaks the token in errors", async () => {
+    vi.stubEnv("META_ACCESS_TOKEN", "SECRET_TOKEN");
+    vi.stubEnv("META_AD_ACCOUNT_ID", "act_1234567890");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      expect(url).toContain("/act_1234567890/insights");
+      const level = new URL(url).searchParams.get("level");
+      if (level === "account") {
+        if (!new URL(url).searchParams.get("after")) {
+          return json({ data: [{ date_start: "2026-12-05", spend: "100.5", impressions: "12000", inline_link_clicks: "150",
+            actions: [{ action_type: "offsite_conversion.fb_pixel_purchase", value: "4" }, { action_type: "omni_purchase", value: "5" }],
+            action_values: [{ action_type: "omni_purchase", value: "250" }, { action_type: "purchase", value: "250" }] }],
+            paging: { next: `${url}&after=x` } });
+        }
+        return json({ data: [{ date_start: "2026-12-06", spend: "20", impressions: "3000", inline_link_clicks: "10", actions: [{ action_type: "purchase", value: "1" }], action_values: [{ action_type: "purchase", value: "45" }] }] });
+      }
+      return json({ data: [{ date_start: "2026-12-05", campaign_id: "1", campaign_name: "Prospecting", spend: "100.5", actions: [{ action_type: "omni_purchase", value: "5" }], action_values: [{ action_type: "omni_purchase", value: "250" }] }] });
+    }));
+    const { syncMeta } = await import("./meta");
+    const out = await syncMeta("2026-12-05", "2026-12-06");
+    const get = (m: string, date: string, dim = "") => out.rows.find((r) => r.metric === m && r.date === date && (r.dimension ?? "") === dim)?.value;
+    expect(get("spend", "2026-12-05")).toBe(100.5);
+    expect(get("purchases", "2026-12-05")).toBe(5);          // omni_purchase, not pixel + omni
+    expect(get("purchase_value", "2026-12-05")).toBe(250);
+    expect(get("purchases", "2026-12-06")).toBe(1);          // second page
+    expect(get("campaign_purchase_value", "2026-12-05", "Prospecting")).toBe(250);
+
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: { message: "Invalid OAuth access token - access_token=SECRET_TOKEN" } }, 400)));
+    await expect(syncMeta("2026-12-05", "2026-12-06")).rejects.toThrow(/^(?!.*SECRET_TOKEN).*Invalid OAuth/);
+  });
+});

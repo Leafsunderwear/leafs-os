@@ -29,6 +29,8 @@ export interface Kpi {
   previous: number | null;
   /** Higher is better (green arrow when up)? */
   goodWhenUp: boolean;
+  /** Neither direction is good or bad in itself (e.g. ad spend): the change is shown in grey. */
+  neutral?: boolean;
   series: Series[];
   previousSeries: Series[];
 }
@@ -87,6 +89,7 @@ export interface Dashboard {
   emailShare: number | null;
   reasons: { name: string; value: number }[];
   lists: { name: string; value: number }[];
+  campaigns: { name: string; spend: number; purchases: number; value: number; roas: number | null; cpa: number | null }[];
   stock: { variant_id: string; product: string; variant: string | null; sku: string | null; available: number; sold30: number; daysCover: number | null }[];
   integrations: IntegrationState[];
   canSee: Record<Source, boolean>;
@@ -134,6 +137,8 @@ export async function getDashboard(range: number, canSee: Record<Source, boolean
   const S = (m: string, dates: string[]) => d.sum("shopify", m, dates);
   const K = (m: string, dates: string[], dim?: string) => d.sum("klaviyo", m, dates, dim);
   const C = (m: string, dates: string[]) => d.sum("commslayer", m, dates);
+  const M = (m: string, dates: string[]) => d.sum("meta", m, dates);
+  const both = canSee.shopify && canSee.meta;
   // Conversion: daily rates weighted by sessions = converted sessions / sessions.
   const conv = (dates: string[]) => ratio(dates.reduce((a, x) => a + d.day("shopify", "conversion_rate", x) * d.day("shopify", "sessions", x), 0), S("sessions", dates));
 
@@ -150,6 +155,21 @@ export async function getDashboard(range: number, canSee: Record<Source, boolean
       conv, (x) => (d.day("shopify", "sessions", x) ? d.day("shopify", "conversion_rate", x) : null), "conversion_rate"),
     kpi({ key: "email", label: "Email revenue", source: "klaviyo", format: "eur", goodWhenUp: true, definition: "Placed Order value that Klaviyo attributes to email (flows and campaigns), using Klaviyo's attribution window. Can differ slightly from Klaviyo's own dashboard. Source: Klaviyo metric aggregates." },
       (x) => K("attributed_value", x, "email"), (x) => d.day("klaviyo", "attributed_value", x, "email"), "attributed_value"),
+    kpi({ key: "meta_spend", label: "Meta ad spend", source: "meta", format: "eur", goodWhenUp: true, neutral: true, definition: "Amount spent on Meta ads (Facebook and Instagram), per day in the ad account's time zone. Source: Meta Marketing API (insights)." },
+      (x) => M("spend", x), (x) => d.day("meta", "spend", x), "spend"),
+    kpi({ key: "meta_value", label: "Meta-reported revenue", source: "meta", format: "eur", goodWhenUp: true, definition: "Purchase value Meta attributes to your ads, with the ad account's attribution setting (usually 7-day click, 1-day view). Meta also claims sales other channels drove, so this is usually higher than the truth. Source: Meta Marketing API." },
+      (x) => M("purchase_value", x), (x) => d.day("meta", "purchase_value", x), "spend"),
+    kpi({ key: "roas", label: "ROAS (Meta)", source: "meta", format: "times", goodWhenUp: true, definition: "Meta-reported revenue ÷ Meta ad spend. Uses Meta's own attribution, so read it next to MER. Source: Meta Marketing API." },
+      (x) => ratio(M("purchase_value", x), M("spend", x)), (x) => ratio(d.day("meta", "purchase_value", x), d.day("meta", "spend", x)), "spend"),
+    both ? kpi({ key: "mer", label: "MER", source: "meta", format: "times", goodWhenUp: true, definition: "Marketing efficiency ratio: all Shopify revenue ÷ Meta ad spend in the same days. Does not depend on attribution, so it is the most honest view of whether ads pay off overall. Source: Shopify reports + Meta Marketing API." },
+      (x) => ratio(S("total_sales", x), M("spend", x)), (x) => ratio(d.day("shopify", "total_sales", x), d.day("meta", "spend", x)), "spend") : null,
+    kpi({ key: "cpa", label: "Cost per purchase", source: "meta", format: "eur", goodWhenUp: false, definition: "Meta ad spend ÷ purchases Meta attributes to the ads. Source: Meta Marketing API." },
+      (x) => ratio(M("spend", x), M("purchases", x)), (x) => ratio(d.day("meta", "spend", x), d.day("meta", "purchases", x)), "spend"),
+    kpi({ key: "ctr", label: "Link CTR", source: "meta", format: "pct", goodWhenUp: true, definition: "Link clicks ÷ impressions. Source: Meta Marketing API." },
+      (x) => ratio(M("link_clicks", x), M("impressions", x)), (x) => ratio(d.day("meta", "link_clicks", x), d.day("meta", "impressions", x)), "impressions"),
+    kpi({ key: "cpm", label: "CPM", source: "meta", format: "eur", goodWhenUp: false, definition: "Cost per 1,000 impressions: spend ÷ impressions × 1,000. Source: Meta Marketing API." },
+      (x) => { const r = ratio(M("spend", x), M("impressions", x)); return r === null ? null : r * 1000; },
+      (x) => { const r = ratio(d.day("meta", "spend", x), d.day("meta", "impressions", x)); return r === null ? null : r * 1000; }, "impressions"),
     kpi({ key: "tickets", label: "Support conversations", source: "commslayer", format: "int", goodWhenUp: false, definition: "New conversations in Commslayer (all channels). Source: Commslayer daily report." },
       (x) => C("conversations", x), (x) => d.day("commslayer", "conversations", x), "conversations"),
     kpi({ key: "frt", label: "First response time", source: "commslayer", format: "duration", goodWhenUp: false, definition: "Mean time from the customer's first message to the first reply (AI agent included), around the clock. Source: Commslayer daily report." },
@@ -179,6 +199,11 @@ export async function getDashboard(range: number, canSee: Record<Source, boolean
     emailShare: canSee.klaviyo && placed ? K("attributed_value", cur, "email") / placed : null,
     reasons: canSee.commslayer ? d.breakdown("commslayer", "reason_conversations", cur).slice(0, 8) : [],
     lists: canSee.klaviyo ? d.latestDims("klaviyo", "list_profiles", cur).slice(0, 6) : [],
+    campaigns: canSee.meta ? d.breakdown("meta", "campaign_spend", cur).filter((c) => c.value > 0).map((c) => {
+      const purchases = d.sum("meta", "campaign_purchases", cur, c.name);
+      const value = d.sum("meta", "campaign_purchase_value", cur, c.name);
+      return { name: c.name, spend: c.value, purchases, value, roas: ratio(value, c.value), cpa: ratio(c.value, purchases) };
+    }) : [],
     stock: inventory.map((v) => {
       const s30 = sold.get(`${v.product} — ${v.variant ?? "Default Title"}`) ?? 0;
       return { ...v, sold30: s30, daysCover: s30 > 0 ? Math.floor(v.available / (s30 / 30)) : null };

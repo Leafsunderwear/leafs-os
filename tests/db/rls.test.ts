@@ -445,6 +445,9 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     expect(await as("sanne", () => sql("select * from inventory_levels"))).toHaveLength(1); // ops.read_stock
     expect(await as("eva", () => sql("select * from inventory_levels"))).toHaveLength(0);
     await as("mitch", () => expectDenied(sql("insert into metrics_daily (source, metric, date, value) values ('shopify','x','2026-12-01',1)")));
+    await db.query("insert into metrics_daily (source, metric, date, value) values ('meta','spend','2026-12-01',40)");
+    expect(await sources("mitch")).toEqual(["commslayer", "meta", "shopify"]);
+    expect(await sources("sanne")).toEqual(["commslayer"]);      // support does not see ad spend
   });
   it("asset library: everyone with wiki access reads it, only maintainers change it", async () => {
     await asCommit("mitch", async () => {

@@ -1,4 +1,4 @@
-export type Fmt = "eur" | "int" | "pct" | "duration" | "decimal";
+export type Fmt = "eur" | "int" | "pct" | "duration" | "decimal" | "times";
 
 const eur0 = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const eur2 = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -11,6 +11,7 @@ export function fmt(v: number | null | undefined, f: Fmt, compact = false): stri
     case "int": return compact && Math.abs(v) >= 10_000 ? `${(v / 1000).toFixed(1).replace(".", ",")}k` : int.format(v);
     case "pct": return `${(v * 100).toFixed(v < 0.1 ? 2 : 1).replace(".", ",")}%`;
     case "decimal": return v.toFixed(2).replace(".", ",");
+    case "times": return `${v.toFixed(2).replace(".", ",")}×`;
     case "duration": {
       const m = Math.round(v / 60);
       if (m < 60) return `${m} min`;
