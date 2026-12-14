@@ -18,8 +18,13 @@ async function accessToken() {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "client_credentials", client_id: process.env.SHOPIFY_CLIENT_ID!, client_secret: process.env.SHOPIFY_CLIENT_SECRET! }),
   });
-  const b = r.body as { access_token?: string; error?: string; error_description?: string } | null;
-  if (!r.ok || !b?.access_token) throw new Error(`Shopify sign-in failed (${r.status}): ${b?.error_description ?? b?.error ?? "check the client ID, secret and store domain"}`);
+  const b = (typeof r.body === "object" ? r.body : null) as { access_token?: string; error?: string; error_description?: string; errors?: unknown } | null;
+  if (!r.ok || !b?.access_token) {
+    // Show Shopify's own reason (never the secret): JSON error fields, or the start of a plain-text/HTML reply.
+    const reason = b?.error_description ?? b?.error ?? (b?.errors ? JSON.stringify(b.errors) : null)
+      ?? (typeof r.body === "string" ? r.body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160) : null);
+    throw new Error(`Shopify sign-in failed (${r.status}) for ${domain()}: ${reason || "no reason given"}. Is the app installed on this store, and are the client ID and secret from the same app?`);
+  }
   return b.access_token;
 }
 
