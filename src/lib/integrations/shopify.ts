@@ -35,7 +35,10 @@ async function gql<T>(token: string, query: string): Promise<T> {
     body: JSON.stringify({ query }),
   });
   const b = r.body as { data?: T; errors?: unknown } | null;
-  if (!r.ok || !b?.data) throw new Error(`Shopify API error (${r.status}): ${JSON.stringify(b?.errors ?? b).slice(0, 300)}`);
+  if (!r.ok || !b?.data || (Array.isArray(b.errors) && b.errors.length)) {
+    const msgs = Array.isArray(b?.errors) ? (b!.errors as { message?: string }[]).map((e) => e.message).filter(Boolean).join("; ") : "";
+    throw new Error(`Shopify API error (${r.status}): ${(msgs || JSON.stringify(b?.errors ?? b)).slice(0, 300)}`);
+  }
   return b.data;
 }
 
@@ -43,6 +46,7 @@ type Table = { parseErrors: string[]; tableData: { columns: { name: string }[]; 
 
 async function shopifyql(token: string, q: string): Promise<Record<string, string>[]> {
   const d = await gql<{ r: Table }>(token, `{ r: shopifyqlQuery(query: ${JSON.stringify(q)}) { parseErrors tableData { columns { name } rows } } }`);
+  if (!d.r) throw new Error("ShopifyQL returned nothing (no access to reports?)");
   if (d.r.parseErrors?.length) throw new Error(`ShopifyQL: ${d.r.parseErrors.join("; ")}`);
   return d.r.tableData?.rows ?? [];
 }
