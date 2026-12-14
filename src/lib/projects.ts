@@ -1,7 +1,7 @@
 import "server-only";
 import { isPreview } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import type { ActivityEvent, Comment, Department, Person, Project, ProjectTask, Status } from "@/lib/types";
+import type { ActivityEvent, Comment, Department, Person, Project, ProjectTask, Status, TaskGroup } from "@/lib/types";
 import * as demo from "@/lib/demo";
 
 export type ProjectSummary = Project & { open: number; done: number; department: string | null };
@@ -59,6 +59,7 @@ export interface ProjectDetail {
   department: string | null;
   members: { person: Person; role: "owner" | "editor" | "viewer" }[];
   tasks: ProjectTask[];
+  groups: TaskGroup[];
   myRole: "owner" | "editor" | "viewer" | null;
 }
 
@@ -71,14 +72,17 @@ export async function getProject(key: string, userId: string): Promise<ProjectDe
       project: p, department: p.department, myRole: "owner",
       members: people.map((x, i) => ({ person: { id: x.id, full_name: x.full_name, email: x.email, avatar_url: null }, role: i === 0 ? "owner" : "editor" })),
       tasks: p.key === "CRE" ? demo.demoProjectTasks : [],
+      groups: p.key === "CRE" ? demo.demoGroups : [],
     };
   }
   const supabase = await createClient();
   const { data: project } = await supabase.from("projects").select("*, department:departments(name)").eq("key", key.toUpperCase()).maybeSingle();
   if (!project) return null;
-  const [{ data: members }, { data: tasks }] = await Promise.all([
+  const [{ data: members }, { data: tasks }, { data: groups }] = await Promise.all([
     supabase.from("project_members").select("member_role, person:profiles(id, full_name, email, avatar_url)").eq("project_id", project.id),
-    supabase.from("tasks").select(TASK_SELECT).eq("project_id", project.id).is("archived_at", null).order("created_at", { ascending: false }),
+    supabase.from("tasks").select(TASK_SELECT).eq("project_id", project.id).is("archived_at", null)
+      .order("position", { ascending: true }).order("created_at", { ascending: false }),
+    supabase.from("task_groups").select("id, project_id, name, color, position").eq("project_id", project.id).order("position"),
   ]);
   type M = { member_role: "owner" | "editor" | "viewer"; person: Person | null };
   const memberList = ((members ?? []) as unknown as M[]).filter((m) => m.person).map((m) => ({ person: m.person!, role: m.member_role }));
@@ -87,6 +91,7 @@ export async function getProject(key: string, userId: string): Promise<ProjectDe
     department: (project as { department: { name: string } | null }).department?.name ?? null,
     members: memberList,
     tasks: ((tasks ?? []) as unknown as RawTask[]).map(shape),
+    groups: (groups ?? []) as TaskGroup[],
     myRole: memberList.find((m) => m.person.id === userId)?.role ?? null,
   };
 }

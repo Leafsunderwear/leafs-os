@@ -2,15 +2,17 @@
 
 import { useActionState, useState } from "react";
 import { createProject, type FormState } from "./actions";
-import { buttonClass, inputClass } from "@/components/ui/primitives";
+import { GROUP_COLORS } from "./[key]/table-view";
+import { buttonClass, cn, inputClass } from "@/components/ui/primitives";
 import type { Department } from "@/lib/types";
 
-export function NewProjectForm({ departments, companyWide, open: initiallyOpen }: { departments: Department[]; companyWide: boolean; open: boolean }) {
+export function NewProjectForm({ departments, companyWide, open: initiallyOpen, folders }: { departments: Department[]; companyWide: boolean; open: boolean; folders: string[] }) {
   const [open, setOpen] = useState(initiallyOpen);
+  const [color, setColor] = useState(GROUP_COLORS[0]);
   const [state, action, pending] = useActionState<FormState, FormData>(createProject, { ok: false, message: "" });
 
   if (!open) {
-    return <div><button type="button" onClick={() => setOpen(true)} className={buttonClass.primary}>+ New project</button></div>;
+    return <div><button type="button" onClick={() => setOpen(true)} className={buttonClass.primary}>+ New board</button></div>;
   }
   return (
     <form action={action} className="flex flex-col gap-4 rounded-lg border border-line bg-bg-subtle p-5">
@@ -45,9 +47,26 @@ export function NewProjectForm({ departments, companyWide, open: initiallyOpen }
           </select>
         </label>
       </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">
+          Folder <span className="font-normal">(optional — otherwise filed under the department)</span>
+          <input name="folder" list="board-folders" maxLength={60} placeholder="e.g. Launch Q1" className={inputClass} />
+          <datalist id="board-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
+        </label>
+        <div className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">
+          Color
+          <input type="hidden" name="color" value={color} />
+          <div className="flex h-9 flex-wrap items-center gap-2">
+            {GROUP_COLORS.map((c) => (
+              <button key={c} type="button" aria-label={`Color ${c}`} aria-pressed={c === color} onClick={() => setColor(c)}
+                className={cn("h-6 w-6 rounded-full border-2", c === color ? "border-ink" : "border-transparent")} style={{ background: c }} />
+            ))}
+          </div>
+        </div>
+      </div>
       {state.message && <p role="alert" className="text-sm text-danger">{state.message}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={pending} className={buttonClass.primary}>{pending ? "Creating…" : "Create project"}</button>
+        <button type="submit" disabled={pending} className={buttonClass.primary}>{pending ? "Creating…" : "Create board"}</button>
         <button type="button" onClick={() => setOpen(false)} className={buttonClass.ghost}>Cancel</button>
       </div>
     </form>

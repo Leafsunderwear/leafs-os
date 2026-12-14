@@ -33,6 +33,8 @@ const NewProject = z.object({
   description: z.string().trim().max(2000).optional(),
   department_id: z.union([z.literal(""), uuid]),
   visibility: z.enum(["company", "department", "members"]),
+  folder: z.string().trim().max(60).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
 });
 
 export async function createProject(_prev: FormState, form: FormData): Promise<FormState> {
@@ -44,14 +46,22 @@ export async function createProject(_prev: FormState, form: FormData): Promise<F
     return { ok: false, message: "Choose a department, or make the project visible to the company or to members only." };
   }
   const supabase = await createClient();
-  const { error } = await supabase.from("projects").insert({
+  const { data: created, error } = await supabase.from("projects").insert({
     key: parsed.data.key, name: parsed.data.name, description: parsed.data.description || null,
     department_id: parsed.data.department_id || null, visibility: parsed.data.visibility, created_by: session.profile.id,
-  });
+    folder: parsed.data.folder || null, color: parsed.data.color ?? "#005c28",
+  }).select("id").single();
   if (error) {
     if (error.code === "23505") return { ok: false, message: `The key ${parsed.data.key} is already in use.` };
     if (error.code === "42501") return { ok: false, message: "You can't create projects in that department." };
     return { ok: false, message: "The project could not be created." };
+  }
+  // Every new board starts with two groups, like Monday; rename or add more on the board.
+  if (created) {
+    await supabase.from("task_groups").insert([
+      { project_id: created.id, name: "This week", color: "#005c28", position: 1 },
+      { project_id: created.id, name: "Next up", color: "#2f6fbf", position: 2 },
+    ]);
   }
   refresh();
   redirect(`/projects/${parsed.data.key}`);
@@ -189,4 +199,107 @@ async function resolveMentions(text: string, authorId: string): Promise<string[]
     if (hit.length === 1 && hit[0].id !== authorId) ids.add(hit[0].id);
   }
   return [...ids];
+}
+
+/* ---------- Boards (Monday-style) ---------- */
+
+export interface BoardResult { ok: boolean; message?: string }
+const fail = (message: string): BoardResult => ({ ok: false, message });
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+const BoardFields = z.object({
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(2000).nullable(),
+  folder: z.string().trim().max(60).nullable(),
+  color: hex,
+});
+
+export async function updateBoard(projectId: string, projectKey: string, fields: z.input<typeof BoardFields>): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const f = BoardFields.safeParse(fields);
+  if (!f.success) return fail(f.error.issues[0].message);
+  const supabase = await createClient();
+  const { error } = await supabase.from("projects").update({ ...f.data, description: f.data.description || null, folder: f.data.folder || null }).eq("id", uuid.parse(projectId));
+  if (error) return fail("Only the board's owners and editors can change it.");
+  refresh(projectKey);
+  return { ok: true };
+}
+
+export async function createGroup(projectId: string, projectKey: string, name: string, color: string): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const n = z.string().trim().min(1, "Give the group a name").max(80).safeParse(name);
+  if (!n.success) return fail(n.error.issues[0].message);
+  const supabase = await createClient();
+  const { data: last } = await supabase.from("task_groups").select("position").eq("project_id", uuid.parse(projectId)).order("position", { ascending: false }).limit(1);
+  const { error } = await supabase.from("task_groups").insert({ project_id: projectId, name: n.data, color: hex.parse(color), position: (last?.[0]?.position ?? 0) + 1 });
+  if (error) return fail("You can't add groups to this board.");
+  refresh(projectKey);
+  return { ok: true };
+}
+
+export async function updateGroup(groupId: string, projectKey: string, fields: { name?: string; color?: string; position?: number }): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const f = z.object({ name: z.string().trim().min(1).max(80).optional(), color: hex.optional(), position: z.number().finite().optional() }).parse(fields);
+  const supabase = await createClient();
+  const { error } = await supabase.from("task_groups").update(f).eq("id", uuid.parse(groupId));
+  if (error) return fail("The group could not be changed.");
+  refresh(projectKey);
+  return { ok: true };
+}
+
+/** Removes a group; its tasks stay on the board, without a group. */
+export async function deleteGroup(groupId: string, projectKey: string): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("task_groups").delete().eq("id", uuid.parse(groupId));
+  if (error) return fail("The group could not be removed.");
+  refresh(projectKey);
+  return { ok: true };
+}
+
+/** Inline "+ Add task" in a group: title only, first "to do" status, placed at the end of the group. */
+export async function quickAddTask(projectId: string, projectKey: string, groupId: string | null, title: string): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const t = z.string().trim().min(1, "Type a task name").max(500).safeParse(title);
+  if (!t.success) return fail(t.error.issues[0].message);
+  const session = await getSession();
+  const supabase = await createClient();
+  const [{ data: statuses }, { data: last }] = await Promise.all([
+    supabase.from("statuses").select("id, category, position").is("project_id", null).order("position"),
+    supabase.from("tasks").select("position").eq("project_id", uuid.parse(projectId)).order("position", { ascending: false }).limit(1),
+  ]);
+  const status = (statuses ?? []).find((s) => s.category === "todo") ?? statuses?.[0];
+  if (!status) return fail("No statuses are set up.");
+  const { error } = await supabase.from("tasks").insert({
+    project_id: projectId, title: t.data, status_id: status.id, group_id: groupId ? uuid.parse(groupId) : null,
+    position: (last?.[0]?.position ?? 0) + 1, created_by: session.profile.id,
+  });
+  if (error) return fail("The task could not be added. Do you have edit rights on this board?");
+  refresh(projectKey);
+  return { ok: true };
+}
+
+const CellField = z.discriminatedUnion("field", [
+  z.object({ field: z.literal("title"), value: z.string().trim().min(1).max(500) }),
+  z.object({ field: z.literal("status_id"), value: uuid }),
+  z.object({ field: z.literal("priority"), value: z.number().int().min(0).max(4) }),
+  z.object({ field: z.literal("start_date"), value: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]) }),
+  z.object({ field: z.literal("due_date"), value: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]) }),
+  z.object({ field: z.literal("group_id"), value: z.union([z.literal(""), uuid]) }),
+]);
+
+/** One cell edited in the table view. */
+export async function setTaskCell(taskId: string, projectKey: string, cell: z.input<typeof CellField>): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const c = CellField.safeParse(cell);
+  if (!c.success) return fail("That value is not valid.");
+  const value = c.data.value === "" ? null : c.data.value;
+  const supabase = await createClient();
+  const { error } = await supabase.from("tasks").update({ [c.data.field]: value }).eq("id", uuid.parse(taskId));
+  if (error) {
+    if (error.code === "23514") return fail("The start date must be on or before the due date.");
+    return fail("This task could not be changed.");
+  }
+  refresh(projectKey);
+  return { ok: true };
 }

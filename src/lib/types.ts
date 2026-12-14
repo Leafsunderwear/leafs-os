@@ -65,6 +65,9 @@ export interface Task {
   status_id: string;
   priority: number;
   due_date: string | null;
+  start_date?: string | null;
+  group_id?: string | null;
+  position?: number;
   created_by: string;
   completed_at: string | null;
   archived_at: string | null;
@@ -115,9 +118,21 @@ export interface Project {
   description: string | null;
   department_id: string | null;
   visibility: "company" | "department" | "members";
+  /** Board folder (e.g. "Launch Q1"); boards without one sit under their department. */
+  folder?: string | null;
+  color?: string;
   created_by: string | null;
   archived_at: string | null;
   created_at: string;
+}
+
+/** A group of tasks inside a board (Monday-style), e.g. "This week" or "Statics". */
+export interface TaskGroup {
+  id: string;
+  project_id: string;
+  name: string;
+  color: string;
+  position: number;
 }
 
 export interface Person {

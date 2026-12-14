@@ -459,4 +459,15 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     expect(await as("eva", () => sql("delete from library_assets returning id"))).toHaveLength(0);
     expect(await as("nick", () => sql("update library_assets set use_in_ai = true returning id"))).toHaveLength(1);
   });
+  it("board groups: readable with the board, writable by its editors, tasks stay in their own board's groups", async () => {
+    let creGroup = "";
+    await asCommit("mitch", async () => {
+      creGroup = (await sql<{ id: string }>("insert into task_groups (project_id, name) values ($1, 'This week') returning id", [ids.CRE]))[0].id;
+      await sql("insert into task_groups (project_id, name) values ($1, 'Q1')", [ids.LEAD]);
+    });
+    expect(await as("eva", () => sql("select name from task_groups order by name"))).toEqual([{ name: "This week" }]); // Creative employee: not LEAD
+    await as("eva", () => expectDenied(sql("insert into task_groups (project_id, name) values ($1, 'x')", [ids.LEAD])));
+    await as("mitch", () => expect(sql("update tasks set group_id = $1 where id = $2", [creGroup, ids.mkt1])).rejects.toThrow(/another board/));
+    expect(await as("mitch", () => sql("update tasks set group_id = $1, start_date = '2026-12-01', due_date = '2026-12-05' where id = $2 returning id", [creGroup, ids.cre1]))).toHaveLength(1);
+  });
 });

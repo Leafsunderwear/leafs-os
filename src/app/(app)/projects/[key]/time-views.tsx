@@ -70,8 +70,7 @@ export function ProjectCalendar({ tasks, projectKey, month }: { tasks: ProjectTa
 }
 
 /**
- * Timeline: one bar per open task from the day it was created to its due date.
- * Tasks have no separate start date yet, so the bar start is honest about that ("created").
+ * Timeline: one bar per open task from its start date (or, without one, the day it was created) to its due date.
  */
 export function ProjectTimeline({ tasks, projectKey, month }: { tasks: ProjectTask[]; projectKey: string; month: string }) {
   const today = localDate();
@@ -79,7 +78,8 @@ export function ProjectTimeline({ tasks, projectKey, month }: { tasks: ProjectTa
   const span = 6 * 7; // six weeks visible
   const end = addDays(start, span - 1);
   const dated = tasks.filter((t) => t.due_date && !isClosed(t)).sort((a, b) => a.due_date!.localeCompare(b.due_date!));
-  const visible = dated.filter((t) => t.due_date! >= start && t.created_at.slice(0, 10) <= end);
+  const begin = (t: ProjectTask) => t.start_date ?? t.created_at.slice(0, 10);
+  const visible = dated.filter((t) => t.due_date! >= start && begin(t) <= end);
   const idx = (d: string) => Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000);
   const weeks = Array.from({ length: 6 }, (_, i) => addDays(start, i * 7));
   const todayIdx = idx(today);
@@ -97,7 +97,7 @@ export function ProjectTimeline({ tasks, projectKey, month }: { tasks: ProjectTa
           </div>
           {visible.length === 0 && <p className="px-3 py-8 text-center text-sm text-ink-2">No open tasks with a due date in these six weeks.</p>}
           {visible.map((t) => {
-            const from = Math.max(0, idx(t.created_at.slice(0, 10)));
+            const from = Math.max(0, idx(begin(t)));
             const to = Math.min(span - 1, idx(t.due_date!));
             const overdue = t.due_date! < today;
             return (
@@ -114,7 +114,7 @@ export function ProjectTimeline({ tasks, projectKey, month }: { tasks: ProjectTa
                   <div
                     className={cn("absolute top-1/2 flex h-5 -translate-y-1/2 items-center justify-end gap-1 rounded px-1", overdue ? "bg-[#fbeceb] [[data-theme=dark]_&]:bg-[#2c1716]" : "bg-brand-tint")}
                     style={{ left: `${(from / span) * 100}%`, width: `${(Math.max(1, to - from + 1) / span) * 100}%` }}
-                    title={`Created ${t.created_at.slice(0, 10)} · due ${t.due_date}`}
+                    title={`${t.start_date ? `Start ${t.start_date}` : `Created ${t.created_at.slice(0, 10)}`} · due ${t.due_date}`}
                   >
                     <span className={cn("h-3 w-1 rounded-sm", overdue ? "bg-danger" : "bg-brand")} />
                   </div>
@@ -127,7 +127,7 @@ export function ProjectTimeline({ tasks, projectKey, month }: { tasks: ProjectTa
           })}
         </div>
       </div>
-      <p className="text-xs text-ink-2">Bars run from when a task was created to its due date. Closed tasks and tasks without a due date are left out.</p>
+      <p className="text-xs text-ink-2">Bars run from a task&apos;s start date (or the day it was created, when it has none) to its due date. Closed tasks and tasks without a due date are left out.</p>
     </div>
   );
 }

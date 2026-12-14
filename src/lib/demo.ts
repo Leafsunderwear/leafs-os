@@ -3,7 +3,7 @@
  * Every screen that shows it carries the "Demonstration data" label.
  */
 import { Access } from "@/lib/permissions";
-import type { AuditEntry, Comment, Department, Invitation, Notification, Person, Profile, Project, ProjectTask, Role, Status, TaskWithRefs } from "@/lib/types";
+import type { AuditEntry, Comment, Department, Invitation, Notification, Person, Profile, Project, ProjectTask, Role, Status, TaskGroup, TaskWithRefs } from "@/lib/types";
 import type { Session } from "@/lib/session";
 
 const iso = (offsetDays: number) => {
@@ -130,9 +130,9 @@ export const demoStatuses: Status[] = [
 ];
 
 export const demoProjects: (Project & { open: number; done: number; department: string | null })[] = [
-  { id: "p-CRE", key: "CRE", name: "Q1 creative testing", description: "Statics and UGC for the January launch push.", department_id: "d-cre", visibility: "department", created_by: "u-mitch", archived_at: null, created_at: ago(60 * 24 * 6), open: 6, done: 3, department: "Creative" },
-  { id: "p-WEB", key: "WEB", name: "PDP Concept 01", description: "New product page in the Studio direction.", department_id: "d-mkt", visibility: "company", created_by: "u-mitch", archived_at: null, created_at: ago(60 * 24 * 12), open: 4, done: 7, department: "Marketing" },
-  { id: "p-OPS", key: "OPS", name: "Green boxer restock", description: "Supplier, sample approval and DayOne inbound.", department_id: "d-ops", visibility: "department", created_by: "u-nick", archived_at: null, created_at: ago(60 * 24 * 3), open: 3, done: 1, department: "Operations" },
+  { id: "p-CRE", key: "CRE", name: "Q1 creative testing", description: "Statics and UGC for the January launch push.", department_id: "d-cre", visibility: "department", folder: "Launch Q1", color: "#005c28", created_by: "u-mitch", archived_at: null, created_at: ago(60 * 24 * 6), open: 6, done: 3, department: "Creative" },
+  { id: "p-WEB", key: "WEB", name: "PDP Concept 01", description: "New product page in the Studio direction.", department_id: "d-mkt", visibility: "company", folder: "Launch Q1", color: "#2f6fbf", created_by: "u-mitch", archived_at: null, created_at: ago(60 * 24 * 12), open: 4, done: 7, department: "Marketing" },
+  { id: "p-OPS", key: "OPS", name: "Green boxer restock", description: "Supplier, sample approval and DayOne inbound.", department_id: "d-ops", visibility: "department", color: "#c2410c", created_by: "u-nick", archived_at: null, created_at: ago(60 * 24 * 3), open: 3, done: 1, department: "Operations" },
 ];
 
 const P = (id: string): Person => {
@@ -143,7 +143,14 @@ const stOf = (id: string) => {
   const s = demoStatuses.find((x) => x.id === id)!;
   return { name: s.name, category: s.category, color: s.color };
 };
+export const demoGroups: TaskGroup[] = [
+  { id: "g-week", project_id: "p-CRE", name: "This week", color: "#005c28", position: 1 },
+  { id: "g-next", project_id: "p-CRE", name: "Next up", color: "#2f6fbf", position: 2 },
+  { id: "g-done", project_id: "p-CRE", name: "Done", color: "#6b716e", position: 3 },
+];
+const groupOf = (status: string) => (status === "s-done" ? "g-done" : status === "s-backlog" ? "g-next" : "g-week");
 const pt = (n: number, title: string, status: string, assignees: string[], due: number | null, priority = 0): ProjectTask => ({
+  group_id: groupOf(status), start_date: due === null ? null : iso(due - 2), position: n,
   id: `t-CRE-${n}`, identifier: `CRE-${n}`, title, project_id: "p-CRE", project: { key: "CRE", name: "Q1 creative testing" },
   status_id: status, status: stOf(status), assignees: assignees.map(P), due_date: due === null ? null : iso(due), priority,
   description: null, created_by: "u-mitch", completed_at: status === "s-done" ? ago(60 * 24) : null, archived_at: null, created_at: ago(600),
