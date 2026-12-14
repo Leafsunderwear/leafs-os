@@ -34,7 +34,7 @@ function aspectFor(w: number, h: number) {
 
 function brandLogos() {
   const db = read();
-  const logos = Object.values(db.assets).filter((a) => a.kind === "brand_logo");
+  const logos = Object.values(db.assets).filter((a) => a.kind === "brand_logo" && !a.archived);
   const latest = (v: "on_light" | "on_dark") => logos.filter((a) => a.logoVariant === v).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   return { on_light: latest("on_light"), on_dark: latest("on_dark") };
 }

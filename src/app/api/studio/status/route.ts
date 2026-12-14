@@ -15,8 +15,8 @@ export async function GET() {
     fal: falConfigured(),
     claude: claudeConfigured(),
     logo: {
-      on_light: assets.some((a) => a.kind === "brand_logo" && a.logoVariant === "on_light"),
-      on_dark: assets.some((a) => a.kind === "brand_logo" && a.logoVariant === "on_dark"),
+      on_light: assets.some((a) => a.kind === "brand_logo" && !a.archived && a.logoVariant === "on_light"),
+      on_dark: assets.some((a) => a.kind === "brand_logo" && !a.archived && a.logoVariant === "on_dark"),
     },
     font: assets.some((a) => a.kind === "brand_font"),
   };

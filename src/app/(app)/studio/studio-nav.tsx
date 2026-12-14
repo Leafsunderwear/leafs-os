@@ -8,11 +8,8 @@ import { cn } from "@/components/ui/primitives";
 const TABS = [
   { href: "/studio", label: "Create", match: (p: string) => p === "/studio" || p.startsWith("/studio/new") || p.startsWith("/studio/create") || p.startsWith("/studio/category") || p.startsWith("/studio/projects") },
   { href: "/studio/history", label: "My creatives" },
-  { href: "/studio/library", label: "Assets" },
-  { href: "/studio/products", label: "Products" },
-  { href: "/studio/brandbook", label: "Brand rules" },
-  { href: "/studio/settings", label: "Connections" },
 ];
+// Products, logos, fonts and brand rules live in the company Asset Library (/assets) since 14 Dec.
 
 export function StudioNav() {
   const path = usePathname();
@@ -32,6 +29,7 @@ export function StudioNav() {
             </Link>
           );
         })}
+        <Link href="/assets?s=brand" className="-mb-px border-b-2 border-transparent px-3 py-2 text-sm text-ink-2 hover:text-ink">Brand assets ↗</Link>
       </nav>
     </div>
   );

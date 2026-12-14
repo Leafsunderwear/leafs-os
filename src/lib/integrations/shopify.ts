@@ -107,3 +107,34 @@ export async function syncShopify(from: string, to: string) {
 
   return { rows, inventory };
 }
+
+export interface ShopifyProductImage {
+  mediaId: string;
+  productTitle: string;
+  productStatus: string;
+  alt: string | null;
+  url: string;
+  width: number | null;
+  height: number | null;
+}
+
+/** Every product photo in the store (active and draft products), for importing into the Asset Library. */
+export async function listProductImages(max = 250): Promise<ShopifyProductImage[]> {
+  const token = await accessToken();
+  const out: ShopifyProductImage[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < 10 && out.length < max; page++) {
+    type R = { products: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: { title: string; status: string;
+      media: { nodes: { id: string; alt: string | null; mediaContentType: string; image?: { url: string; width: number | null; height: number | null } | null }[] } }[] } };
+    const d: R = await gql<R>(token, `{ products(first: 50${after ? `, after: ${JSON.stringify(after)}` : ""}, query: "status:active OR status:draft") {
+      pageInfo { hasNextPage endCursor }
+      nodes { title status media(first: 20) { nodes { id alt mediaContentType ... on MediaImage { image { url width height } } } } } } }`);
+    for (const p of d.products.nodes) for (const m of p.media.nodes) {
+      if (m.mediaContentType !== "IMAGE" || !m.image?.url) continue;
+      out.push({ mediaId: m.id, productTitle: p.title, productStatus: p.status, alt: m.alt, url: m.image.url, width: m.image.width, height: m.image.height });
+    }
+    if (!d.products.pageInfo.hasNextPage) break;
+    after = d.products.pageInfo.endCursor;
+  }
+  return out.slice(0, max);
+}

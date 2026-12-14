@@ -35,7 +35,7 @@ export const NAV: NavItem[] = [
   { label: "Operations", href: "/m/operations", icon: "box", anyOf: ["ops.read", "ops.read_stock"], phase: 6, group: "company" },
   { label: "Finance", href: "/m/finance", icon: "lock", anyOf: ["finance.read", "finance.read_department_budget"], phase: 6, group: "company" },
   { label: "Wiki", href: "/wiki", icon: "book", anyOf: ["wiki.read"], group: "company" },
-  { label: "Assets", href: "/m/assets", icon: "image", anyOf: ["wiki.read"], phase: 4, group: "company" },
+  { label: "Assets", href: "/assets", icon: "image", anyOf: ["assets.read"], group: "company" },
   // Settings: admins only (feedback 14 Dec). Inbox, Announcements and Customer Success are off the menu for now;
   // their pages still exist and notifications still show on Home.
   { label: "People", href: "/people", icon: "users", anyOf: ["admin.users.read"], group: "settings" },

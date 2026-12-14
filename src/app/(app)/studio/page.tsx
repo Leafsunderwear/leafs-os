@@ -21,10 +21,10 @@ async function DashboardInner() {
     });
   const assets = Object.values(db.assets);
   const setup = [
-    { ok: assets.some((a) => a.kind === "brand_logo"), label: "Upload official logo files", href: "/brandbook" },
-    { ok: assets.some((a) => a.kind === "brand_font"), label: "Upload Mont font", href: "/brandbook" },
-    { ok: falConfigured(), label: "Connect fal.ai (AI image models)", href: "/settings" },
-    { ok: claudeConfigured(), label: "Connect Claude API (planning & checks)", href: "/settings" },
+    { ok: assets.some((a) => a.kind === "brand_logo" && !a.archived), label: "Logo files in the Asset Library", href: "/assets?s=brand" },
+    { ok: assets.some((a) => a.kind === "brand_font" && !a.archived), label: "Mont font in the Asset Library", href: "/assets?s=brand" },
+    { ok: falConfigured(), label: "Connect fal.ai (AI image models)", href: "/studio/settings" },
+    { ok: claudeConfigured(), label: "Connect Claude API (planning & checks)", href: "/studio/settings" },
   ];
 
   return (
@@ -33,9 +33,9 @@ async function DashboardInner() {
         <div className="stack" style={{ gap: 8 }}>
           <span className="muted small" style={{ letterSpacing: ".06em", textTransform: "uppercase", fontWeight: 600 }}>The Unseen Standard®</span>
           <h1>What do you want to make?</h1>
-          <p className="muted">Pick a task, upload or choose a product, describe it — done.</p>
+          <p className="muted">Pick what you want to make. Logos and product photos come from the Asset Library automatically.</p>
         </div>
-        <Link href="/studio/create" className="btn">All options</Link>
+        <Link href="/studio/create" className="muted small">Advanced options →</Link>
       </div>
 
       <TaskTiles />
@@ -55,7 +55,7 @@ async function DashboardInner() {
             ))}
           </div>
           <p className="muted small" style={{ marginTop: 12 }}>
-            Exact operations (resize, reframe, color/light sliders, text, logo, export) work now. AI edits need the fal.ai key.
+            Logos, the font and product photos come from the Asset Library: upload them there and mark them &ldquo;Use in AI Studio&rdquo;.
           </p>
         </div>
       )}

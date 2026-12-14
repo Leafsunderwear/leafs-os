@@ -446,4 +446,17 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     expect(await as("eva", () => sql("select * from inventory_levels"))).toHaveLength(0);
     await as("mitch", () => expectDenied(sql("insert into metrics_daily (source, metric, date, value) values ('shopify','x','2026-12-01',1)")));
   });
+  it("asset library: everyone with wiki access reads it, only maintainers change it", async () => {
+    await asCommit("mitch", async () => {
+      await sql("insert into library_assets (title, kind, storage_path, mime) values ('Logo black', 'logo', 'a1/logo.png', 'image/png')");
+      await sql("insert into storage.objects (bucket_id, name) values ('library', 'a1/logo.png')");
+    });
+    expect(await as("eva", () => sql("select id from library_assets"))).toHaveLength(1);    // employee: wiki.read → assets.read
+    expect(await as("sanne", () => sql("select name from storage.objects where bucket_id='library'"))).toHaveLength(1);
+    expect(await as("stranger", () => sql("select id from library_assets"))).toHaveLength(0);
+    await as("eva", () => expectDenied(sql("insert into library_assets (title, kind, storage_path, mime) values ('x', 'other', 'x/x.png', 'image/png')")));
+    await as("eva", () => expectDenied(sql("insert into storage.objects (bucket_id, name) values ('library', 'x/x.png')")));
+    expect(await as("eva", () => sql("delete from library_assets returning id"))).toHaveLength(0);
+    expect(await as("nick", () => sql("update library_assets set use_in_ai = true returning id"))).toHaveLength(1);
+  });
 });
