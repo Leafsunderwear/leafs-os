@@ -114,7 +114,7 @@ export interface AdConcept {
   proof_line: string;
   subline: string;
   cta: string;
-  style: "studio" | "lifestyle";
+  style: "studio" | "lifestyle" | "creative";
   layout: "text_top_product_bottom" | "text_left_product_right" | "text_top_product_center" | "product_top_text_bottom";
   background: "leafs_green" | "pure_white" | "midnight_black";
   scene: string;

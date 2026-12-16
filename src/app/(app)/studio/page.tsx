@@ -68,7 +68,7 @@ async function DashboardInner() {
             ))}
           </div>
           <p className="muted small" style={{ marginTop: 12 }}>
-            Logos, the font and product photos come from the Asset Library: upload them there and mark them &ldquo;Use in AI Studio&rdquo;.
+            Logos and the font come from the Asset Library (mark them &ldquo;Use in AI Studio&rdquo;). Product photos in Assets are used automatically.
           </p>
         </div>
       )}

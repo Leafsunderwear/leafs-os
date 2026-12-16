@@ -7,9 +7,10 @@ import { targetSize, type Brief } from "../shared/brief";
 import { BRAND_COLORS, COPY_RED_FLAGS } from "../shared/brand";
 import type { Asset, Job, JobStep, QaCheck, Version } from "../shared/models";
 import { after } from "next/server";
-import { mutate, newId, read, readAssetBuffer, saveAsset, filePath, productRefs, brandSettings, withStore } from "./store";
+import { mutate, newId, read, readAssetBuffer, saveAsset, filePath, brandSettings, withStore } from "./store";
+import { productPhotosFor, syncLibraryProductPhotos } from "./library-sync";
 import { composeAd, composeLifestyleAd, type ConcreteLayout } from "./ops/ad";
-import { analyzeReferenceAd, describeSceneFromReference, claudeConfigured, interpretAdInstructions, writeAdCopy, type AdAdjustments, type CopyField } from "./providers/claude";
+import { analyzeReferenceAd, describeCreativeStyle, describeSceneFromReference, claudeConfigured, interpretAdInstructions, writeAdCopy, type AdAdjustments, type CopyField } from "./providers/claude";
 import { BRAND_RULES } from "../shared/brand";
 import { ruleAdjust } from "./ops/ad-rules";
 import { AD_FORMATS, PRODUCTS } from "../shared/catalog";
@@ -93,7 +94,15 @@ async function runJob(jobId: string) {
   if (job.inputAssetId) original = await D.normalize(await readAssetBuffer(job.inputAssetId));
   const mask = b.mask_asset_id ? await readAssetBuffer(b.mask_asset_id) : undefined;
   // Product library photos are sent along as references for AI steps.
-  const productRefIds = op.engine !== "deterministic" ? productRefs(b.product_ids).map((a) => a.id) : [];
+  // Everything in Assets → Products is approved: pull in any photo the studio does not have yet.
+  let photoFallback = false;
+  let productRefIds: string[] = [];
+  if (op.engine !== "deterministic" && b.product_ids.length) {
+    await syncLibraryProductPhotos().catch(() => ({ added: 0 }));
+    const p = productPhotosFor(b.product_ids);
+    productRefIds = p.ids;
+    photoFallback = p.fallback;
+  }
   const refIds = [...new Set([...b.reference_asset_ids, ...productRefIds])].slice(0, 8);
   const refs = await Promise.all(refIds.map(async (id) => D.normalize(await readAssetBuffer(id))));
 
@@ -142,7 +151,7 @@ async function runJob(jobId: string) {
     });
   };
   if (op.id === "ad_layout") {
-    await runAdJob(jobId, b, step, skip, refIds, original);
+    await runAdJob(jobId, b, step, skip, refIds, original, photoFallback);
     return;
   }
 
@@ -417,10 +426,13 @@ export type { JobStep };
 
 type StepFn = <T>(fn: (setDetail: (d: string) => void) => Promise<T>) => Promise<T>;
 
-async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string) => Promise<void>, refIds: string[], referenceAd?: Buffer) {
+const NO_PHOTOS = "No product photos found for the chosen colour(s). Upload a photo of the boxer under Assets → Products; every photo there is used automatically.";
+
+async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string) => Promise<void>, refIds: string[], referenceAd?: Buffer, photoFallback = false) {
   const job = read().jobs[jobId];
   const n = b.output.variation_count;
   const qa: QaCheck[] = [];
+  if (photoFallback) qa.push({ id: "photos", label: "Product photos", kind: "creative", result: "warn", detail: "No photo in Assets is filed under the chosen colour, so other product photos were used as reference. Set the colour on the photo in Assets for an exact match." });
   let layout = (b.ad.layout === "auto" ? "text_top_product_bottom" : b.ad.layout) as ConcreteLayout;
   let arrangement = b.ad.arrangement.trim();
   let count = b.ad.product_count;
@@ -466,7 +478,9 @@ async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string)
   }
 
   // Instructions / feedback → concrete controls.
-  const lifestyle = b.ad.style === "lifestyle";
+  // Lifestyle and creative both make one full AI scene; text and logo are placed on top.
+  const creative = b.ad.style === "creative";
+  const lifestyle = b.ad.style === "lifestyle" || creative;
   const visualsOf = (j: Job) => (lifestyle ? j.sceneIds : j.productCutoutIds);
   const prevJob = Object.values(read().jobs)
     .filter((j) => j.projectId === job.projectId && j.id !== jobId && j.status === "succeeded" && visualsOf(j)?.length)
@@ -521,14 +535,22 @@ async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string)
       qa.push({ id: "keep", label: "Product image", kind: "creative", result: "warn", detail: "Your instructions seem to change the boxers themselves, but 'Keep product image' was selected. Choose 'New product image' to apply that." });
   } else if (lifestyle) {
     const productRefIds = count > 0 ? refIds.filter((id) => read().assets[id]?.kind === "product_ref") : [];
-    if (count > 0 && productRefIds.length === 0) throw new Error("No product photos in the library for the selected product(s). Add them on the Products tab.");
+    if (count > 0 && productRefIds.length === 0) throw new Error(NO_PHOTOS);
     const colors = b.product_ids.map((id) => PRODUCTS.find((p) => p.id === id)?.label.replace("LEAFS Boxer — ", "").toLowerCase()).filter(Boolean);
     const textZone = layout === "product_top_text_bottom" ? "bottom third" : layout === "text_left_product_right" ? "left half" : "top third";
     const direction = adj.product_direction || (!claudeConfigured() ? b.ad.instructions.trim() : "");
     // The reference ad is never shown to the image model (it copies too literally).
     // With Claude it is turned into a scene description; without Claude only the user's scene is used.
     let sceneText = b.ad.scene.trim();
-    if (referenceAd && !sceneText && claudeConfigured()) {
+    const productLine = count > 0 ? `${count} LEAFS men's boxer briefs${colors.length ? ` in ${colors.join(" and ")}` : ""}` : "the LEAFS brand mood, no product";
+    if (creative && referenceAd && !sceneText && claudeConfigured()) {
+      try {
+        sceneText = await describeCreativeStyle(referenceAd, productLine);
+        qa.push({ id: "inspiration", label: "Style taken from the reference", kind: "creative", result: "info", detail: sceneText });
+      } catch {
+        /* fall back to a default creative scene */
+      }
+    } else if (referenceAd && !sceneText && claudeConfigured()) {
       try {
         sceneText = await describeSceneFromReference(referenceAd, count > 0 ? "a man wearing black or green boxer briefs" : "a man, fully dressed");
         qa.push({ id: "inspiration", label: "Reference used as inspiration", kind: "creative", result: "info", detail: `Scene from the reference: ${sceneText}` });
@@ -538,7 +560,15 @@ async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string)
     } else if (referenceAd && !sceneText) {
       qa.push({ id: "inspiration", label: "Reference not used for the photo", kind: "creative", result: "info", detail: "Without the Claude API the reference ad is not sent to the image model (it would be copied). Describe the scene yourself." });
     }
-    const prompt = [
+    const prompt = creative ? [
+      `Premium, eye-catching product advertising image for LEAFS: ${sceneText || `${productLine} floating at playful angles against a bright, airy backdrop with soft light and a few tasteful decorative elements`}.`,
+      count > 0
+        ? `The ${count} boxer briefs are the hero and must match the product reference photos exactly: the same short trunk cut, the same fabric colour, the same waistband with the same small 'Leafs.' print, the same front pouch seam. Show only the boxer briefs as products — no packaging, no bottles, no other products.`
+        : "No product is shown; this is a brand mood image.",
+      `Keep the ${textZone} of the frame calm for text (no busy details there).`,
+      direction ? `Additional direction: ${direction}` : "",
+      "Vertical 9:16 composition, photorealistic or high-end 3D render quality. No text, no letters, no logos. LEAFS is a brand name — no leaves or plants.",
+    ].filter(Boolean).join(" ") : [
       `Photorealistic premium lifestyle photo for a LEAFS underwear ad: ${sceneText || "a confident man in a calm, minimal, sunlit interior, relaxed natural pose"}.`,
       count > 0
         ? `The man wears LEAFS boxer briefs ${colors.length ? `in ${colors.join(" and ")}` : ""} that match the product reference photos exactly: the same short trunk cut, the same fabric color, the same waistband with the same small 'Leafs.' print, the same front pouch seam.`
@@ -563,10 +593,10 @@ async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string)
       const m = await D.meta(sc);
       cutoutIds.push((await saveAsset(sc, { kind: "intermediate", filename: "lifestyle-scene.png", mime: "image/png", width: m.width, height: m.height, projectId: job.projectId, productIds: b.product_ids, sourceAssetIds: productRefIds })).id);
     }
-    qa.push({ id: "scene", label: "Scene", kind: "creative", result: "info", detail: "AI-generated lifestyle photo — check the boxer (color, waistband, seams) and the person before using it." });
+    qa.push({ id: "scene", label: "Scene", kind: "creative", result: "info", detail: creative ? "AI-generated scene in the style of the reference — check the boxers (colour, waistband, seams) before using it." : "AI-generated lifestyle photo — check the boxer (color, waistband, seams) and the person before using it." });
   } else {
     const productRefIds = refIds.filter((id) => read().assets[id]?.kind === "product_ref");
-    if (productRefIds.length === 0) throw new Error("No product photos in the library for the selected product(s). Add them on the Products tab.");
+    if (productRefIds.length === 0) throw new Error(NO_PHOTOS);
     const colors = b.product_ids.map((id) => PRODUCTS.find((p) => p.id === id)?.label.replace("LEAFS Boxer — ", "").toLowerCase()).filter(Boolean);
     const colorText = colors.length > 1 ? `in ${colors.join(" and ")}` : `in ${colors[0] ?? "the reference color"}`;
     if (!arrangement && referenceAd && claudeConfigured()) {

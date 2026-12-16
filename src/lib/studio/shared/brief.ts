@@ -59,8 +59,9 @@ export const AdSchema = z.object({
   formats: z.array(z.enum(AD_FORMATS.map((f) => f.id) as [string, ...string[]])).default(["9_16", "4_5"]),
   /** Revisions: reuse the product image of the previous version (no AI cost). */
   reuse_product: z.boolean().default(false),
-  /** studio = product cut out on a brand color; lifestyle = full AI scene with a model wearing the boxer. */
-  style: z.enum(["studio", "lifestyle"]).default("studio"),
+  /** studio = product cut out on a brand color; lifestyle = full AI scene with a model wearing the boxer;
+   *  creative = the AI builds the whole visual in the style of the reference ad (scene, props, light), with our boxers as the hero. */
+  style: z.enum(["studio", "lifestyle", "creative"]).default("studio"),
   /** Lifestyle: scene description. */
   scene: z.string().max(600).default(""),
   /** Concept this ad came from (AI Creative Director). */

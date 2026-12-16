@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { z } from "zod/v3";
 import { adoptUploadedFile, currentScopeClient, read, saveAsset, STUDIO_BUCKET } from "@/lib/studio/server/store";
 import { studio } from "@/lib/studio/server/guard";
+import { syncLibraryProductPhotos } from "@/lib/studio/server/library-sync";
 import type { AssetKind } from "@/lib/studio/shared/models";
 
 export const runtime = "nodejs";
@@ -15,6 +16,7 @@ export async function GET(req: Request) {
   const kind = new URL(req.url).searchParams.get("kind");
   const brandKind = kind && ["product_ref", "brand_logo", "brand_font"].includes(kind);
   return studio({ library: !brandKind }, async () => {
+    if (kind === "product_ref") await syncLibraryProductPhotos().catch(() => undefined);
     const assets = Object.values(read().assets)
       .filter((a) => !a.archived && (kind ? a.kind === kind : a.kind !== "intermediate" && a.kind !== "mask"))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));

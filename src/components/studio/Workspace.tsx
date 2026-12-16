@@ -83,7 +83,7 @@ function defaultForm(mode: ProductionMode, typeId?: string, task?: QuickTask) {
       layout: typeId === "ads.recreate_reference_ad" ? "auto" : "text_top_product_bottom",
       background: "leafs_green", product_count: 3, arrangement: "", proof_line: "", formats: ["9_16", "4_5"], reuse_product: false,
       product_mode: "new", instructions: "", product_scale: 1, text_scale: 1, product_offset_x: 0, product_offset_y: 0,
-      style: "studio", scene: "", concept_angle: "",
+      style: typeId === "ads.recreate_reference_ad" ? "creative" : "studio", scene: "", concept_angle: "",
     } as Brief["ad"],
   };
 }
@@ -1287,9 +1287,13 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
   const mode: StartMode = ai ? "ai" : ad.layout === "auto" ? "recreate" : "scratch";
   const setMode = (m: StartMode) => {
     setIdeaMode(m === "ai" ? "ai" : "manual");
-    if (m === "recreate") setAd({ layout: "auto" });
-    if (m === "scratch" && ad.layout === "auto") setAd({ layout: "text_top_product_bottom" });
+    if (m === "recreate") setAd({ layout: "auto", style: "creative" });
+    if (m === "scratch") setAd({ ...(ad.layout === "auto" ? { layout: "text_top_product_bottom" } : {}), ...(ad.style === "creative" ? { style: "studio" } : {}) });
   };
+  // "Follow the reference" only exists when recreating an ad.
+  useEffect(() => {
+    if (mode !== "recreate" && ad.style === "creative") setAd({ style: "studio" });
+  }, [mode, ad.style]); // eslint-disable-line react-hooks/exhaustive-deps
   let n = 0;
   const step = () => ++n;
 
@@ -1340,7 +1344,7 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
       )}
 
       {mode === "recreate" && (
-        <Step n={step()} title="The ad to recreate" hint="From any brand or niche — only its structure is used.">
+        <Step n={step()} title="The ad to recreate" hint="From any brand or niche — we take its style and layout, never its brand or text.">
           {reference}
         </Step>
       )}
@@ -1388,14 +1392,24 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
         </>
       ) : (
         <>
-          <Step n={step()} title="Look" hint={mode === "recreate" ? "The layout follows the reference ad." : undefined}>
+          <Step n={step()} title="Look" hint={mode === "recreate" ? "By default the AI copies the feel of the reference ad — no choices needed." : undefined}>
             <div className="field">
-              <span className="label">Style <span className="muted">{ad.style === "studio" ? "product on a brand colour" : "a photo scene"}</span></span>
+              <span className="label">Style <span className="muted">{ad.style === "creative" ? "scene, props and light taken from the reference, with our boxers" : ad.style === "studio" ? "product on a brand colour" : "a photo scene"}</span></span>
               <div className="seg">
+                {mode === "recreate" && (
+                  <button className={ad.style === "creative" ? "on" : ""} onClick={() => setAd({ style: "creative" })} title="The AI builds the whole image in the style of the reference ad">✨ Like reference</button>
+                )}
                 <button className={ad.style === "studio" ? "on" : ""} onClick={() => setAd({ style: "studio" })} title="Product on a brand colour">Studio</button>
                 <button className={ad.style === "lifestyle" ? "on" : ""} onClick={() => setAd({ style: "lifestyle" })} title="A photo scene with a person or setting">Lifestyle</button>
               </div>
             </div>
+            {ad.style === "creative" && (
+              <div className="field">
+                <span className="label">Direction <span className="muted">optional</span></span>
+                <textarea className="textarea" value={ad.scene} onChange={(e) => setAd({ scene: e.target.value })}
+                  placeholder="Leave empty and the AI reads the style from the reference. Or steer it, e.g. 'boxers floating in a blue sky with glossy green jelly shapes'" />
+              </div>
+            )}
             {ad.style === "lifestyle" && (
               <div className="field">
                 <span className="label">Scene</span>
@@ -1416,7 +1430,7 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
                 </div>
               </div>
             )}
-            {ad.style !== "lifestyle" && (
+            {ad.style === "studio" && (
               <div className="field">
                 <span className="label">Background</span>
                 <div className="row" style={{ gap: 8, width: "100%" }}>

@@ -19,7 +19,9 @@ export function toolSteps(b: Brief): ProductionPlan["steps"] {
     if (b.ad.instructions.trim())
       s.push({ tool: claudeConfigured() ? "claude.interpret_instructions" : "rules.interpret_instructions", purpose: "Interpret your instructions", engine: claudeConfigured() ? "claude" : "deterministic" });
     if (!b.ad.reuse_product && b.ad.product_mode !== "keep") {
-      if (b.ad.style === "lifestyle") {
+      if (b.ad.style === "creative") {
+        s.push({ tool: FAL_MODELS.edit.id, purpose: "Create the scene in the style of the reference, with the LEAFS boxers", engine: "ai" });
+      } else if (b.ad.style === "lifestyle") {
         s.push({
           tool: b.ad.product_count > 0 || b.ad.reference_ad_asset_id ? FAL_MODELS.edit.id : FAL_MODELS.generate.id,
           purpose: b.ad.product_count > 0 ? "Create lifestyle scene with the LEAFS boxer" : "Create lifestyle scene",
@@ -30,7 +32,7 @@ export function toolSteps(b: Brief): ProductionPlan["steps"] {
         s.push({ tool: FAL_MODELS.backgroundRemoval.id, purpose: "Cut out the product", engine: "ai" });
       }
     }
-    s.push({ tool: "compose.ad", purpose: b.ad.style === "lifestyle" ? `Compose ${b.ad.formats.length} format(s): photo, logo, Mont text, CTA` : `Compose ${b.ad.formats.length} format(s): brand background, logo, Mont text, CTA`, engine: "deterministic" });
+    s.push({ tool: "compose.ad", purpose: b.ad.style !== "studio" ? `Compose ${b.ad.formats.length} format(s): photo, logo, Mont text, CTA` : `Compose ${b.ad.formats.length} format(s): brand background, logo, Mont text, CTA`, engine: "deterministic" });
     s.push({ tool: `encode.${b.output.format}`, purpose: `Export ${b.output.format.toUpperCase()} (${b.output.quality})`, engine: "deterministic" });
     s.push({ tool: "qa.checks", purpose: "Technical quality checks", engine: "deterministic" });
     return s;
