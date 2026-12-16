@@ -2,7 +2,7 @@ import type { Access } from "./permissions";
 
 export type IconName =
   | "home" | "tasks" | "inbox" | "calendar" | "chart" | "folder" | "film" | "megaphone"
-  | "headset" | "box" | "lock" | "book" | "image" | "users" | "shield" | "target" | "news" | "sparkles";
+  | "headset" | "box" | "lock" | "book" | "image" | "users" | "shield" | "target" | "news" | "sparkles" | "database";
 
 /** Sidebar sections, top to bottom. "settings" sits at the bottom of the rail and is for admins only. */
 export type NavGroup = "personal" | "insights" | "work" | "company" | "settings";
@@ -13,6 +13,8 @@ export const GROUP_LABEL: Record<NavGroup, string> = {
 
 export interface NavItem {
   label: string;
+  /** Shorter name for the collapsed rail, where the name sits under the icon. */
+  short?: string;
   href: string;
   icon: IconName;
   /** Shown when the user holds any of these permissions (in any scope). Empty = every active user. */
@@ -28,14 +30,14 @@ export const NAV: NavItem[] = [
   { label: "Calendar", href: "/calendar", icon: "calendar", anyOf: [], group: "personal" },
   { label: "Data", href: "/command-center", icon: "chart", anyOf: ["commandcenter.read", "commandcenter.read_marketing"], group: "insights" },
   { label: "Goals", href: "/goals", icon: "target", anyOf: ["company.read"], group: "insights" },
+  { label: "Research", href: "/research", icon: "database", anyOf: ["research.use"], group: "insights" },
   { label: "Projects", href: "/projects", icon: "folder", anyOf: [], group: "work" },
-  { label: "Creatives", href: "/creative", icon: "film", anyOf: ["creative.read", "creative.read_assigned"], group: "work" },
+  { label: "Creative Management", short: "Creatives", href: "/creative", icon: "film", anyOf: ["creative.read", "creative.read_assigned"], group: "work" },
   { label: "AI Studio", href: "/studio", icon: "sparkles", anyOf: ["studio.use"], group: "work" },
-  { label: "Marketing", href: "/marketing", icon: "megaphone", anyOf: ["marketing.read", "marketing.write"], group: "work" },
-  { label: "Operations", href: "/operations", icon: "box", anyOf: ["ops.read", "ops.write"], group: "company" },
+  // Operations is the company hub: department hubs, Wiki, Assets, onboardings and tools all live inside it (feedback 16 Dec).
+  // Marketing is off the menu for now; its pages still exist and campaigns still show in Creative Management.
+  { label: "Operations", href: "/operations", icon: "box", anyOf: ["ops.read", "ops.write", "wiki.read", "assets.read"], group: "company" },
   { label: "Finance", href: "/finance", icon: "lock", anyOf: ["finance.read", "finance.write"], group: "company" },
-  { label: "Wiki", href: "/wiki", icon: "book", anyOf: ["wiki.read"], group: "company" },
-  { label: "Assets", href: "/assets", icon: "image", anyOf: ["assets.read"], group: "company" },
   // Settings: admins only (feedback 14 Dec). Inbox, Announcements and Customer Success are off the menu for now;
   // their pages still exist and notifications still show on Home.
   { label: "People", href: "/people", icon: "users", anyOf: ["admin.users.read"], group: "settings" },

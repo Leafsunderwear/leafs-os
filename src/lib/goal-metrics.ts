@@ -7,6 +7,8 @@ import type { Goal } from "@/lib/types";
 /** Figures a goal can follow automatically, from the Command Center's daily data. */
 export const GOAL_METRICS = {
   revenue: { label: "Revenue (Shopify)", unit: "€" },
+  net_sales: { label: "Net sales (Shopify)", unit: "€" },
+  new_customers: { label: "New customers", unit: "#" },
   orders: { label: "Orders (Shopify)", unit: "#" },
   aov: { label: "Average order value", unit: "€" },
   conversion: { label: "Conversion rate", unit: "%" },
@@ -26,6 +28,8 @@ export function metricValue(metric: GoalMetric, rows: Row[], from: string, to: s
   const ratio = (a: number, b: number) => (b ? a / b : null);
   switch (metric) {
     case "revenue": return sum("shopify", "total_sales");
+    case "net_sales": return sum("shopify", "net_sales");
+    case "new_customers": return sum("shopify", "new_customer_orders");
     case "orders": return sum("shopify", "orders");
     case "aov": return ratio(sum("shopify", "total_sales"), sum("shopify", "orders"));
     case "sessions": return sum("shopify", "sessions");
@@ -64,7 +68,7 @@ export async function withLiveValues<G extends Goal>(goals: G[]): Promise<G[]> {
     const supabase = await createClient();
     for (let offset = 0; offset < 50_000; offset += 1000) {
       const { data } = await supabase.from("metrics_daily").select("source, metric, date, dimension, value")
-        .in("metric", ["total_sales", "orders", "sessions", "conversion_rate", "attributed_value", "spend", "purchase_value"])
+        .in("metric", ["total_sales", "net_sales", "new_customer_orders", "orders", "sessions", "conversion_rate", "attributed_value", "spend", "purchase_value"])
         .gte("date", from).lte("date", today).order("date").order("source").order("metric").order("dimension").range(offset, offset + 999);
       rows.push(...((data ?? []) as Row[]));
       if (!data || data.length < 1000) break;

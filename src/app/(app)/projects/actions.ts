@@ -303,3 +303,112 @@ export async function setTaskCell(taskId: string, projectKey: string, cell: z.in
   refresh(projectKey);
   return { ok: true };
 }
+
+/* ---------- Folders ---------- */
+
+const folderName = z.string().trim().min(1, "Give the folder a name").max(60);
+
+export async function createFolder(name: string, color: string): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const n = folderName.safeParse(name);
+  if (!n.success) return fail(n.error.issues[0].message);
+  const supabase = await createClient();
+  const { data: last } = await supabase.from("project_folders").select("position").order("position", { ascending: false }).limit(1);
+  const { error } = await supabase.from("project_folders").insert({ name: n.data, color: hex.parse(color), position: (last?.[0]?.position ?? 0) + 1 });
+  if (error) return fail(error.code === "23505" ? "A folder with that name already exists." : "You can't create folders.");
+  refresh();
+  return { ok: true };
+}
+
+/** Renames a folder and moves its boards along. */
+export async function renameFolder(id: string, oldName: string, name: string): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const n = folderName.safeParse(name);
+  if (!n.success) return fail(n.error.issues[0].message);
+  const supabase = await createClient();
+  const { error } = await supabase.from("project_folders").update({ name: n.data }).eq("id", uuid.parse(id));
+  if (error) return fail(error.code === "23505" ? "A folder with that name already exists." : "The folder could not be renamed.");
+  await supabase.from("projects").update({ folder: n.data }).eq("folder", oldName);
+  refresh();
+  return { ok: true };
+}
+
+/** Removes a folder; its boards stay, filed under their department again. */
+export async function deleteFolder(id: string, name: string): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("project_folders").delete().eq("id", uuid.parse(id));
+  if (error) return fail("The folder could not be removed.");
+  await supabase.from("projects").update({ folder: null }).eq("folder", name);
+  refresh();
+  return { ok: true };
+}
+
+export async function moveBoard(projectId: string, folder: string | null): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const f = z.union([z.null(), folderName]).parse(folder);
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("projects").update({ folder: f }).eq("id", uuid.parse(projectId)).select("key").maybeSingle();
+  if (error || !data) return fail("Only the board's owners and editors can move it.");
+  refresh(data.key);
+  return { ok: true };
+}
+
+/* ---------- Custom columns ---------- */
+
+const COLUMN_TYPES = ["text", "number", "money", "select", "date", "checkbox", "person", "link"] as const;
+const SelectOption = z.object({ id: z.string().min(1).max(20), label: z.string().trim().min(1).max(40), color: hex });
+const ColumnFields = z.object({
+  name: z.string().trim().min(1, "Give the column a name").max(60),
+  type: z.enum(COLUMN_TYPES),
+  options: z.array(SelectOption).max(30).default([]),
+});
+
+export async function addColumn(projectId: string, projectKey: string, input: z.input<typeof ColumnFields>): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const f = ColumnFields.safeParse(input);
+  if (!f.success) return fail(f.error.issues[0].message);
+  const supabase = await createClient();
+  const { data: last } = await supabase.from("board_columns").select("position").eq("project_id", uuid.parse(projectId)).order("position", { ascending: false }).limit(1);
+  const { error } = await supabase.from("board_columns").insert({ project_id: projectId, ...f.data, position: (last?.[0]?.position ?? 0) + 1 });
+  if (error) return fail("Only the board's owners and editors can add columns.");
+  refresh(projectKey);
+  return { ok: true };
+}
+
+export async function updateColumn(columnId: string, projectKey: string, input: Partial<z.input<typeof ColumnFields>> & { position?: number }): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const f = ColumnFields.partial().extend({ position: z.number().finite().optional() }).safeParse(input);
+  if (!f.success) return fail(f.error.issues[0].message);
+  const supabase = await createClient();
+  const { error } = await supabase.from("board_columns").update(f.data).eq("id", uuid.parse(columnId));
+  if (error) return fail("The column could not be changed.");
+  refresh(projectKey);
+  return { ok: true };
+}
+
+export async function deleteColumn(columnId: string, projectKey: string): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("board_columns").delete().eq("id", uuid.parse(columnId));
+  if (error) return fail("The column could not be removed.");
+  refresh(projectKey);
+  return { ok: true };
+}
+
+const CellValue = z.union([z.null(), z.string().max(2000), z.number().finite(), z.boolean()]);
+
+/** One custom cell. null clears it. */
+export async function setColumnValue(taskId: string, columnId: string, projectKey: string, value: z.input<typeof CellValue>): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const v = CellValue.safeParse(value);
+  if (!v.success) return fail("That value is not valid.");
+  const supabase = await createClient();
+  const empty = v.data === null || v.data === "";
+  const { error } = empty
+    ? await supabase.from("task_column_values").delete().eq("task_id", uuid.parse(taskId)).eq("column_id", uuid.parse(columnId))
+    : await supabase.from("task_column_values").upsert({ task_id: taskId, column_id: columnId, value: v.data, updated_at: new Date().toISOString() });
+  if (error) return fail("This cell could not be saved.");
+  refresh(projectKey);
+  return { ok: true };
+}

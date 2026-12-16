@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { OpsNav } from "../operations/ops-nav";
 import { AssetBrowser } from "./browser";
 import { getApprovedDesigns, getLibrary, SECTIONS, type SectionId } from "@/lib/assets";
 import { isPreview } from "@/lib/env";
@@ -23,6 +24,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="flex flex-col gap-6">
+      <OpsNav active="assets" access={session.access} />
       <div className="flex flex-col gap-1.5">
         <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Asset Library</h1>
         <p className="text-ink-2">

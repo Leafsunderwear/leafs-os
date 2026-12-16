@@ -177,3 +177,49 @@ export async function setToolAccess(toolId: string, userId: string, level: "admi
   refresh();
   return { ok: true };
 }
+
+/* ---------- Department hubs ---------- */
+
+/**
+ * Imports a hub's Notion pages (shipped in the repo) into the wiki, in that department, so they can be edited.
+ * Pages already imported are left alone: edits made in LEAFS OS are never overwritten.
+ */
+export async function importHubDocs(slug: string): Promise<Result> {
+  if (isPreview) return PREVIEW;
+  const { hubBySlug, repoDocs, sourceKey } = await import("@/lib/departments");
+  const hub = hubBySlug(slug);
+  if (!hub) return { ok: false, message: "Unknown department." };
+  const session = await getSession();
+  const supabase = await createClient();
+  const { data: dept } = await supabase.from("departments").select("id").eq("slug", hub.depts[0]).single();
+  if (!dept) return { ok: false, message: "Department not found." };
+  if (!session.access.can("wiki.write", dept.id)) return { ok: false, message: "You need wiki edit rights in this department to import pages." };
+  const docs = await repoDocs(slug);
+  const keys = docs.map((d) => sourceKey(slug, d));
+  const { data: existing } = await supabase.from("wiki_pages").select("source_url").in("source_url", keys);
+  const have = new Set((existing ?? []).map((r) => r.source_url));
+  const rows = docs.map((d, i) => ({ d, i, key: keys[i] })).filter((x) => !have.has(x.key)).map(({ d, i, key }) => ({
+    title: d.title, body: d.body, section: d.section, source_url: key, department_id: dept.id, position: i,
+    created_by: session.profile.id, updated_by: session.profile.id,
+  }));
+  if (rows.length) {
+    const { error } = await supabase.from("wiki_pages").insert(rows);
+    if (error) return denied(error);
+  }
+  revalidatePath("/operations", "layout");
+  revalidatePath("/wiki", "layout");
+  return { ok: true, message: rows.length ? `${rows.length} page${rows.length === 1 ? "" : "s"} imported into the wiki.` : "Everything was already imported." };
+}
+
+const DeptProfile = z.object({ tagline: optText(200), description: optText(4000), lead_id: optUuid });
+
+export async function saveDepartmentProfile(id: string, input: z.input<typeof DeptProfile>): Promise<Result> {
+  if (isPreview) return PREVIEW;
+  const f = DeptProfile.safeParse(input);
+  if (!f.success) return { ok: false, message: f.error.issues[0].message };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("departments").update(f.data).eq("id", uuid.parse(id)).select("id").maybeSingle();
+  if (error || !data) return { ok: false, message: "Only admins can edit the department profile." };
+  refresh();
+  return { ok: true };
+}

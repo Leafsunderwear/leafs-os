@@ -170,7 +170,7 @@ async function runJob(jobId: string) {
       }
     });
   const noteFallback = (r: AiResult) => {
-    if (r.fellBack) qaExtra.push({ id: "fallback", label: "Model fallback", kind: "technical", result: "info", detail: `The first model's content filter blocked this; ${r.model} was used instead.` });
+    if (r.fellBack) qaExtra.push({ id: "fallback", label: "Model fallback", kind: "technical", result: "info", detail: `Nano Banana 3 could not make this (content filter or unavailable); ${r.model} was used instead.` });
     return r.images;
   };
   const edit = async (imgs: Buffer[], p: string) =>
@@ -556,7 +556,7 @@ async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string)
     const images = productRefsBuf.map((x) => toDataUri(x));
     const scenes = await step(async (pr) => {
       const r = images.length === 0 ? await aiGenerate(prompt, n, "9:16", pr) : await aiEdit(images, prompt, n, { aspect: "9:16", onProgress: pr });
-      if (r.fellBack) qa.push({ id: "fallback", label: "Model fallback", kind: "technical", result: "info", detail: `The first model's content filter blocked this; ${r.model} was used instead.` });
+      if (r.fellBack) qa.push({ id: "fallback", label: "Model fallback", kind: "technical", result: "info", detail: `Nano Banana 3 could not make this (content filter or unavailable); ${r.model} was used instead.` });
       return r.images;
     });
     for (const sc of scenes) {
@@ -594,7 +594,7 @@ async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string)
     const images = productRefsBuf;
     const visuals = await step(async (pr) => {
       const r = await aiEdit(images.map((x) => toDataUri(x)), prompt, n, { onProgress: pr });
-      if (r.fellBack) qa.push({ id: "fallback", label: "Model fallback", kind: "technical", result: "info", detail: `The first model's content filter blocked this; ${r.model} was used instead.` });
+      if (r.fellBack) qa.push({ id: "fallback", label: "Model fallback", kind: "technical", result: "info", detail: `Nano Banana 3 could not make this (content filter or unavailable); ${r.model} was used instead.` });
       return r.images;
     });
     const cutouts = await step(async (pr) =>

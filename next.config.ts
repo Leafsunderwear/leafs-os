@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
     "/api/studio/**": ["./studio-seed/**"],
     "/studio/**": ["./studio-seed/**"],
     "/assets": ["./studio-seed/**"],
+    // Department hub pages imported from Notion (feedback 16 Dec).
+    "/operations": ["./content/departments/**"],
+    "/operations/**": ["./content/departments/**"],
   },
   // Products and brand rules moved from the AI Studio to the company Asset Library (feedback 14 Dec).
   async redirects() {

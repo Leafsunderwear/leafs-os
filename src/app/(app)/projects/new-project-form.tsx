@@ -6,7 +6,7 @@ import { GROUP_COLORS } from "./[key]/table-view";
 import { buttonClass, cn, inputClass } from "@/components/ui/primitives";
 import type { Department } from "@/lib/types";
 
-export function NewProjectForm({ departments, companyWide, open: initiallyOpen, folders }: { departments: Department[]; companyWide: boolean; open: boolean; folders: string[] }) {
+export function NewProjectForm({ departments, companyWide, open: initiallyOpen, folders, defaultFolder }: { departments: Department[]; companyWide: boolean; open: boolean; folders: string[]; defaultFolder?: string }) {
   const [open, setOpen] = useState(initiallyOpen);
   const [color, setColor] = useState(GROUP_COLORS[0]);
   const [state, action, pending] = useActionState<FormState, FormData>(createProject, { ok: false, message: "" });
@@ -49,9 +49,11 @@ export function NewProjectForm({ departments, companyWide, open: initiallyOpen, 
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">
-          Folder <span className="font-normal">(optional — otherwise filed under the department)</span>
-          <input name="folder" list="board-folders" maxLength={60} placeholder="e.g. Launch Q1" className={inputClass} />
-          <datalist id="board-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
+          Folder
+          <select name="folder" defaultValue={defaultFolder ?? ""} className={inputClass}>
+            <option value="">No folder (filed under the department)</option>
+            {folders.map((f) => <option key={f} value={f}>{f}</option>)}
+          </select>
         </label>
         <div className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">
           Color

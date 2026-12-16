@@ -113,3 +113,9 @@ body {
 .md th, .md td { border: 1px solid var(--color-line); padding: 0.45em 0.7em; text-align: left; }
 .md th { background: var(--color-bg-subtle); font-weight: 600; color: var(--color-ink); }
 .md hr { border: 0; border-top: 1px solid var(--color-line); margin: 1.6em 0; }
+/* Department hub pages: blockquotes become callout cards, tables get rounded frames. */
+.hub-doc blockquote { border-left: 0; background: var(--color-bg-subtle); border: 1px solid var(--color-line); border-radius: 12px; padding: 0.9em 1.1em; color: var(--color-ink-body); }
+.hub-doc blockquote > * + * { margin-top: 0.5em; }
+.hub-doc h2 { padding-top: 0.6em; border-top: 1px solid var(--color-line); }
+.hub-doc h2:first-child { border-top: 0; padding-top: 0; }
+.hub-doc table { border-radius: 10px; overflow: hidden; border-style: hidden; box-shadow: 0 0 0 1px var(--color-line); }

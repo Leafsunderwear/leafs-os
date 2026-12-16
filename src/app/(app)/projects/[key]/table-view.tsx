@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ChevronDown, ChevronRight, MoreHorizontal, Plus, UserPlus } from "lucide-react";
-import { createGroup, deleteGroup, quickAddTask, setAssignee, setTaskCell, updateGroup, type BoardResult } from "../actions";
+import { createGroup, deleteGroup, quickAddTask, setAssignee, setColumnValue, setTaskCell, updateGroup, type BoardResult } from "../actions";
+import { AddColumnButton, ColumnHeader, CustomCell, columnTotal } from "./custom-columns";
 import { AvatarStack, PRIORITY } from "@/components/people";
 import { cn } from "@/components/ui/primitives";
-import type { Person, ProjectTask, Status, TaskGroup } from "@/lib/types";
+import type { BoardColumn, CellValue, Person, ProjectTask, Status, TaskGroup } from "@/lib/types";
 
 /** Group colors: LEAFS green first, then distinct, calm hues that read on light and dark. */
 export const GROUP_COLORS = ["#005c28", "#2f6fbf", "#c2410c", "#7c3aed", "#b45309", "#0f766e", "#be185d", "#6b716e"];
@@ -19,10 +20,13 @@ type Patch = Partial<Pick<ProjectTask, "status_id" | "priority" | "start_date" |
  * Monday-style table: tasks in colored groups, every cell editable in place,
  * a status bar per group and "+ Add task" at the bottom of each group.
  */
-export function TableView({ tasks, groups, statuses, people, projectId, projectKey, canEdit }: {
+export function TableView({ tasks, groups, statuses, people, projectId, projectKey, canEdit, columns, values: initialValues }: {
   tasks: ProjectTask[]; groups: TaskGroup[]; statuses: Status[]; people: Person[];
   projectId: string; projectKey: string; canEdit: boolean;
+  columns: BoardColumn[]; values: Record<string, Record<string, CellValue>>;
 }) {
+  const [values, setValues] = useState(initialValues);
+  useEffect(() => setValues(initialValues), [initialValues]);
   // Local copy so edits show instantly; the server refresh replaces it with the saved state.
   const [rows, setRows] = useState(tasks);
   useEffect(() => setRows(tasks), [tasks]);
@@ -35,6 +39,12 @@ export function TableView({ tasks, groups, statuses, people, projectId, projectK
     setError(r && !r.ok ? r.message ?? "Not saved." : "");
   });
   const patch = (id: string, p: Patch) => setRows((list) => list.map((t) => (t.id === id ? { ...t, ...p } : t)));
+  const setCell = (taskId: string, colId: string, v: CellValue) => {
+    setValues((all) => ({ ...all, [taskId]: { ...all[taskId], [colId]: v } }));
+    run(() => setColumnValue(taskId, colId, projectKey, v));
+  };
+  const showMove = canEdit && groups.length > 1;
+  const colSpan = 6 + columns.length + (showMove ? 1 : 0) + (canEdit ? 1 : 0);
 
   const sections = useMemo(() => {
     const list = groups.map((g) => ({ group: g as TaskGroup | null, items: rows.filter((t) => t.group_id === g.id) }));
@@ -58,7 +68,7 @@ export function TableView({ tasks, groups, statuses, people, projectId, projectK
               canEdit={canEdit} projectKey={projectKey} run={run} />
             {open && (
               <div className="overflow-x-auto rounded-lg border border-line" style={{ borderLeft: `4px solid ${color}` }}>
-                <table className="w-full min-w-[860px] border-collapse text-sm">
+                <table className="w-full border-collapse text-sm" style={{ minWidth: 860 + columns.length * 150 }}>
                   <thead>
                     <tr className="text-left text-xs text-ink-2">
                       <th className="border-b border-line px-3 py-2 font-medium">Task</th>
@@ -67,22 +77,38 @@ export function TableView({ tasks, groups, statuses, people, projectId, projectK
                       <th className="w-28 border-b border-l border-line px-2 py-2 text-center font-medium">Priority</th>
                       <th className="w-36 border-b border-l border-line px-2 py-2 text-center font-medium">Start</th>
                       <th className="w-36 border-b border-l border-line px-2 py-2 text-center font-medium">Due</th>
-                      {canEdit && groups.length > 1 && <th className="w-10 border-b border-l border-line"><span className="sr-only">Move</span></th>}
+                      {columns.map((c) => (
+                        <th key={c.id} className="w-36 border-b border-l border-line px-2 py-2 text-center font-medium">
+                          <ColumnHeader col={c} canEdit={canEdit} projectKey={projectKey} run={run} />
+                        </th>
+                      ))}
+                      {showMove && <th className="w-10 border-b border-l border-line"><span className="sr-only">Move</span></th>}
+                      {canEdit && <th className="w-10 border-b border-l border-line px-1"><AddColumnButton projectId={projectId} projectKey={projectKey} run={run} /></th>}
                     </tr>
                   </thead>
                   <tbody>
                     {items.map((t) => (
                       <Row key={t.id} t={t} statuses={statuses} people={people} groups={groups} projectKey={projectKey}
-                        canEdit={canEdit} patch={patch} run={run} />
+                        canEdit={canEdit} patch={patch} run={run} columns={columns} values={values[t.id] ?? {}} setCell={setCell} />
                     ))}
                     {canEdit && (
                       <tr>
-                        <td colSpan={7} className="px-3 py-1.5">
+                        <td colSpan={colSpan} className="px-3 py-1.5">
                           <AddTask onAdd={(title) => run(() => quickAddTask(projectId, projectKey, group?.id ?? null, title))} />
                         </td>
                       </tr>
                     )}
                   </tbody>
+                  {columns.some((c) => columnTotal(c, items.map((t) => values[t.id]?.[c.id]))) && (
+                    <tfoot>
+                      <tr className="text-xs text-ink-2">
+                        <td colSpan={6} className="px-3 py-1.5 text-right">Total</td>
+                        {columns.map((c) => <td key={c.id} className="border-l border-line px-2 py-1.5 text-right font-medium tabular-nums text-ink">{columnTotal(c, items.map((t) => values[t.id]?.[c.id])) ?? ""}</td>)}
+                        {showMove && <td />}
+                        {canEdit && <td />}
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
                 {items.length > 0 && <StatusBar items={items} statuses={statuses} />}
               </div>
@@ -153,9 +179,10 @@ function GroupHeader({ group, color, count, open, onToggle, canEdit, projectKey,
   );
 }
 
-function Row({ t, statuses, people, groups, projectKey, canEdit, patch, run }: {
+function Row({ t, statuses, people, groups, projectKey, canEdit, patch, run, columns, values, setCell }: {
   t: ProjectTask; statuses: Status[]; people: Person[]; groups: TaskGroup[]; projectKey: string; canEdit: boolean;
   patch: (id: string, p: Patch) => void; run: (fn: () => Promise<BoardResult | void>) => void;
+  columns: BoardColumn[]; values: Record<string, CellValue>; setCell: (taskId: string, colId: string, v: CellValue) => void;
 }) {
   const today = new Date().toISOString().slice(0, 10);
   const done = t.status?.category === "done" || t.status?.category === "canceled";
@@ -212,6 +239,11 @@ function Row({ t, statuses, people, groups, projectKey, canEdit, patch, run }: {
       <td className={cn(cell, "p-1")}>
         <DateCell value={t.due_date} label={`Due date of ${t.identifier}`} canEdit={canEdit} danger={overdue} onChange={(v) => setDate("due_date", v)} />
       </td>
+      {columns.map((c) => (
+        <td key={c.id} className={cn(cell, "p-1")}>
+          <CustomCell col={c} value={values[c.id]} people={people} canEdit={canEdit} label={`${c.name} of ${t.identifier}`} onSave={(v) => setCell(t.id, c.id, v)} />
+        </td>
+      ))}
       {canEdit && groups.length > 1 && (
         <td className={cn(cell, "p-1 text-center")}>
           <select aria-label={`Move ${t.identifier} to group`} value={t.group_id ?? ""} title="Move to group"
@@ -222,6 +254,7 @@ function Row({ t, statuses, people, groups, projectKey, canEdit, patch, run }: {
           </select>
         </td>
       )}
+      {canEdit && <td className={cell} />}
     </tr>
   );
 }

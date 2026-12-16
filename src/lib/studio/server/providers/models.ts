@@ -1,6 +1,6 @@
 // Which fal.ai model is used for which job. Swap models here without touching workflows.
-// NOTE: endpoint IDs and input fields must be verified against fal.ai docs when the API key
-// is added (see README → "First run with API keys"). They are not tested yet.
+// Main image model: Nano Banana 3 (google/nano-banana-3 and /edit). If it is unavailable the runner
+// falls back to Nano Banana Pro; if a content filter blocks the image it falls back to FLUX.
 
 export const FAL_MODELS = {
   /** Background removal / product cutout (segmentation, no generation). */
@@ -17,20 +17,33 @@ export const FAL_MODELS = {
       safety_tolerance: "4",
     }),
   },
-  /** Instruction-based editing (whole image, used for relight/recolor/backgrounds/custom). */
+  /** Instruction-based editing (whole image, used for relight/recolor/backgrounds/custom).
+   *  Nano Banana 3 (Google, on fal.ai since Dec 2026). Fields verified against fal.ai/models/google/nano-banana-3/edit/api. */
   edit: {
-    id: "fal-ai/nano-banana-pro/edit",
+    id: "google/nano-banana-3/edit",
     input: (images: string[], prompt: string, n: number, aspect?: string) => ({
       image_urls: images,
       prompt,
       num_images: n,
       output_format: "png",
-      // aspect_ratio is only sent for lifestyle scenes; the runner retries without it if fal rejects the field.
-      ...(aspect ? { aspect_ratio: aspect } : {}),
+      resolution: "2K",
+      safety_tolerance: "5",
+      aspect_ratio: aspect ?? "auto",
     }),
   },
-  /** Text-to-image for Create New. */
+  /** Text-to-image for Create New: Nano Banana 3. */
   generate: {
+    id: "google/nano-banana-3",
+    input: (prompt: string, n: number, aspect: string) => ({ prompt, num_images: n, aspect_ratio: aspect, output_format: "png", resolution: "2K", safety_tolerance: "5" }),
+  },
+  /** Previous generation, used automatically when Nano Banana 3 is unavailable (not for content-filter blocks). */
+  previousEdit: {
+    id: "fal-ai/nano-banana-pro/edit",
+    input: (images: string[], prompt: string, n: number, aspect?: string) => ({
+      image_urls: images, prompt, num_images: n, output_format: "png", ...(aspect ? { aspect_ratio: aspect } : {}),
+    }),
+  },
+  previousGenerate: {
     id: "fal-ai/nano-banana-pro",
     input: (prompt: string, n: number, aspect: string) => ({ prompt, num_images: n, aspect_ratio: aspect, output_format: "png" }),
   },

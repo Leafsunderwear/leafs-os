@@ -26,7 +26,9 @@ export function Rail({ items, unread }: { items: NavItem[]; unread: number }) {
     });
   };
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(href.replace(/\/users$/, "") + "/");
+  // Wiki and Assets live inside Operations, so Operations stays highlighted there.
+  const isActive = (href: string) => pathname === href || pathname.startsWith(href.replace(/\/users$/, "") + "/")
+    || (href === "/operations" && /^\/(wiki|assets)(\/|$)/.test(pathname));
   const main = items.filter((i) => i.group !== "settings");
   const settings = items.filter((i) => i.group === "settings");
   const groups = [...new Set(main.map((i) => i.group))];
@@ -49,7 +51,7 @@ export function Rail({ items, unread }: { items: NavItem[]; unread: number }) {
           {open ? (
             <span className="flex-1 truncate">{item.label}</span>
           ) : (
-            <span className={cn("w-full truncate text-center text-[10.5px] leading-tight", active ? "font-semibold" : "text-ink-2")}>{item.label}</span>
+            <span className={cn("w-full truncate text-center text-[10.5px] leading-tight", active ? "font-semibold" : "text-ink-2")}>{item.short ?? item.label}</span>
           )}
           {open && item.phase && <span className="shrink-0 text-[11px] text-ink-2">Soon</span>}
           {badge && (

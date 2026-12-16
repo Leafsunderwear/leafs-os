@@ -52,8 +52,8 @@ export default async function SettingsPage() {
           <tbody>
             <tr><td>Background removal / product cutout</td><td><code>{FAL_MODELS.backgroundRemoval.id}</code></td></tr>
             <tr><td>Masked edits &amp; outpainting</td><td><code>{FAL_MODELS.inpaint.id}</code></td></tr>
-            <tr><td>Instruction edits &amp; new backgrounds</td><td><code>{FAL_MODELS.edit.id}</code></td></tr>
-            <tr><td>Generate new images</td><td><code>{FAL_MODELS.generate.id}</code></td></tr>
+            <tr><td>Instruction edits &amp; new backgrounds (Nano Banana 3)</td><td><code>{FAL_MODELS.edit.id}</code> → fallback <code>{FAL_MODELS.previousEdit.id}</code></td></tr>
+            <tr><td>Generate new images (Nano Banana 3)</td><td><code>{FAL_MODELS.generate.id}</code> → fallback <code>{FAL_MODELS.previousGenerate.id}</code></td></tr>
             <tr><td>Upscale</td><td><code>{FAL_MODELS.upscale.id}</code></td></tr>
             <tr><td>Resize, crop, colors, text, logo, export, QA</td><td>Built-in (sharp) — exact, no API</td></tr>
           </tbody>

@@ -1,7 +1,7 @@
 import "server-only";
 import { isPreview } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import type { ActivityEvent, Comment, Department, Person, Project, ProjectTask, Status, TaskGroup } from "@/lib/types";
+import type { ActivityEvent, BoardColumn, CellValue, Comment, Department, Person, Project, ProjectFolder, ProjectTask, Status, TaskGroup } from "@/lib/types";
 import * as demo from "@/lib/demo";
 
 export type ProjectSummary = Project & { open: number; done: number; department: string | null };
@@ -60,7 +60,17 @@ export interface ProjectDetail {
   members: { person: Person; role: "owner" | "editor" | "viewer" }[];
   tasks: ProjectTask[];
   groups: TaskGroup[];
+  columns: BoardColumn[];
+  /** Custom cell values: task id → column id → value. */
+  values: Record<string, Record<string, CellValue>>;
   myRole: "owner" | "editor" | "viewer" | null;
+}
+
+export async function getFolders(): Promise<ProjectFolder[]> {
+  if (isPreview) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("project_folders").select("id, name, color, position").order("position").order("name");
+  return (data ?? []) as ProjectFolder[];
 }
 
 export async function getProject(key: string, userId: string): Promise<ProjectDetail | null> {
@@ -73,17 +83,24 @@ export async function getProject(key: string, userId: string): Promise<ProjectDe
       members: people.map((x, i) => ({ person: { id: x.id, full_name: x.full_name, email: x.email, avatar_url: null }, role: i === 0 ? "owner" : "editor" })),
       tasks: p.key === "CRE" ? demo.demoProjectTasks : [],
       groups: p.key === "CRE" ? demo.demoGroups : [],
+      columns: [], values: {},
     };
   }
   const supabase = await createClient();
   const { data: project } = await supabase.from("projects").select("*, department:departments(name)").eq("key", key.toUpperCase()).maybeSingle();
   if (!project) return null;
-  const [{ data: members }, { data: tasks }, { data: groups }] = await Promise.all([
+  const [{ data: members }, { data: tasks }, { data: groups }, { data: columns }] = await Promise.all([
     supabase.from("project_members").select("member_role, person:profiles(id, full_name, email, avatar_url)").eq("project_id", project.id),
     supabase.from("tasks").select(TASK_SELECT).eq("project_id", project.id).is("archived_at", null)
       .order("position", { ascending: true }).order("created_at", { ascending: false }),
     supabase.from("task_groups").select("id, project_id, name, color, position").eq("project_id", project.id).order("position"),
+    supabase.from("board_columns").select("id, project_id, name, type, options, position").eq("project_id", project.id).order("position"),
   ]);
+  const values: Record<string, Record<string, CellValue>> = {};
+  if (columns?.length) {
+    const { data: cells } = await supabase.from("task_column_values").select("task_id, column_id, value").in("column_id", columns.map((c) => c.id));
+    for (const c of cells ?? []) (values[c.task_id] ??= {})[c.column_id] = c.value as CellValue;
+  }
   type M = { member_role: "owner" | "editor" | "viewer"; person: Person | null };
   const memberList = ((members ?? []) as unknown as M[]).filter((m) => m.person).map((m) => ({ person: m.person!, role: m.member_role }));
   return {
@@ -92,6 +109,8 @@ export async function getProject(key: string, userId: string): Promise<ProjectDe
     members: memberList,
     tasks: ((tasks ?? []) as unknown as RawTask[]).map(shape),
     groups: (groups ?? []) as TaskGroup[],
+    columns: (columns ?? []) as BoardColumn[],
+    values,
     myRole: memberList.find((m) => m.person.id === userId)?.role ?? null,
   };
 }

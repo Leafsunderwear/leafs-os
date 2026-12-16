@@ -29,7 +29,7 @@ export default async function CreativeDetailPage({ params }: { params: Promise<{
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 text-sm text-ink-2">
-          <Link href="/creative" className="hover:text-ink">Creative Studio</Link>
+          <Link href="/creative" className="hover:text-ink">Creative Management</Link>
           <span aria-hidden="true">/</span>
           <span className="font-mono text-xs">{creativeId(c.number)}</span>
         </div>

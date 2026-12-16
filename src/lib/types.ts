@@ -7,6 +7,10 @@ export interface Department {
   id: string;
   slug: string;
   name: string;
+  tagline?: string | null;
+  description?: string | null;
+  color?: string;
+  lead_id?: string | null;
 }
 
 export interface Profile {
@@ -127,6 +131,21 @@ export interface Project {
 }
 
 /** A group of tasks inside a board (Monday-style), e.g. "This week" or "Statics". */
+export type ColumnType = "text" | "number" | "money" | "select" | "date" | "checkbox" | "person" | "link";
+export interface SelectOption { id: string; label: string; color: string }
+/** A custom column on a board's table (feedback 16 Dec). */
+export interface BoardColumn {
+  id: string;
+  project_id: string;
+  name: string;
+  type: ColumnType;
+  options: SelectOption[];
+  position: number;
+}
+export type CellValue = string | number | boolean | null;
+
+export interface ProjectFolder { id: string; name: string; color: string; position: number }
+
 export interface TaskGroup {
   id: string;
   project_id: string;
@@ -214,6 +233,7 @@ export interface Goal {
   /** Follows a live figure from the Command Center instead of manual updates. */
   metric?: string | null;
   metric_start?: string | null;
+  category?: string | null;
   created_at?: string;
   /** Set when current_value was just computed from live figures. */
   live?: boolean;

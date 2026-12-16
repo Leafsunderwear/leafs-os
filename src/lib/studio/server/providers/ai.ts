@@ -11,6 +11,11 @@ export function isContentPolicy(e: unknown) {
 const BLOCKED_BOTH =
   "Both AI models' content filters blocked this image. This happens with underwear imagery even when it is clean. Try: describe it as a product/fashion photo, avoid describing bodies or skin, or use a flat-lay product photo as reference.";
 
+/** Model unavailable (renamed, not enabled on this fal account, temporarily down): try the previous model. */
+function isUnavailable(e: unknown) {
+  return /\((404|403|410|502|503)\)|not found|application.*does not exist/i.test((e as Error)?.message ?? "");
+}
+
 export interface AiResult {
   images: Buffer[];
   model: string;
@@ -21,15 +26,15 @@ export interface AiResult {
 export async function aiEdit(images: string[], prompt: string, n: number, opts: { aspect?: string; onProgress?: (m: string) => void } = {}): Promise<AiResult> {
   const pr = opts.onProgress;
   try {
-    let out: unknown;
     try {
-      out = await runFal(FAL_MODELS.edit.id, FAL_MODELS.edit.input(images, prompt, n, opts.aspect), pr);
+      const out = await runFal(FAL_MODELS.edit.id, FAL_MODELS.edit.input(images, prompt, n, opts.aspect), pr);
+      return { images: await Promise.all(imageUrls(out).map(download)), model: FAL_MODELS.edit.id, fellBack: false };
     } catch (e) {
-      // Some endpoints reject aspect_ratio: retry once without it.
-      if (!opts.aspect || isContentPolicy(e) || !/aspect_ratio/i.test((e as Error).message)) throw e;
-      out = await runFal(FAL_MODELS.edit.id, FAL_MODELS.edit.input(images, prompt, n), pr);
+      if (!isUnavailable(e)) throw e;
+      pr?.("Nano Banana 3 unavailable — using Nano Banana Pro");
+      const out = await runFal(FAL_MODELS.previousEdit.id, FAL_MODELS.previousEdit.input(images, prompt, n, opts.aspect), pr);
+      return { images: await Promise.all(imageUrls(out).map(download)), model: FAL_MODELS.previousEdit.id, fellBack: true };
     }
-    return { images: await Promise.all(imageUrls(out).map(download)), model: FAL_MODELS.edit.id, fellBack: false };
   } catch (e) {
     if (!isContentPolicy(e)) throw e;
     pr?.("Blocked by content filter — retrying with FLUX");
@@ -46,8 +51,15 @@ export async function aiEdit(images: string[], prompt: string, n: number, opts: 
 /** Text-to-image. */
 export async function aiGenerate(prompt: string, n: number, aspect: string, onProgress?: (m: string) => void): Promise<AiResult> {
   try {
-    const out = await runFal(FAL_MODELS.generate.id, FAL_MODELS.generate.input(prompt, n, aspect), onProgress);
-    return { images: await Promise.all(imageUrls(out).map(download)), model: FAL_MODELS.generate.id, fellBack: false };
+    try {
+      const out = await runFal(FAL_MODELS.generate.id, FAL_MODELS.generate.input(prompt, n, aspect), onProgress);
+      return { images: await Promise.all(imageUrls(out).map(download)), model: FAL_MODELS.generate.id, fellBack: false };
+    } catch (e) {
+      if (!isUnavailable(e)) throw e;
+      onProgress?.("Nano Banana 3 unavailable — using Nano Banana Pro");
+      const out = await runFal(FAL_MODELS.previousGenerate.id, FAL_MODELS.previousGenerate.input(prompt, n, aspect), onProgress);
+      return { images: await Promise.all(imageUrls(out).map(download)), model: FAL_MODELS.previousGenerate.id, fellBack: true };
+    }
   } catch (e) {
     if (!isContentPolicy(e)) throw e;
     onProgress?.("Blocked by content filter — retrying with FLUX");

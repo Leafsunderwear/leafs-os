@@ -24,7 +24,8 @@ const NewGoal = z.object({
   unit: z.string().trim().max(10),
   start_value: number,
   target_value: number,
-  metric: z.union([z.literal(""), z.enum(["revenue", "orders", "aov", "conversion", "sessions", "email_revenue", "meta_spend", "roas", "mer"])]).optional(),
+  metric: z.union([z.literal(""), z.enum(["revenue", "net_sales", "orders", "new_customers", "aov", "conversion", "sessions", "email_revenue", "meta_spend", "roas", "mer"])]).optional(),
+  category: z.union([z.literal(""), z.enum(["revenue", "growth", "customer", "brand", "operations", "team"])]).optional(),
   metric_start: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).optional(),
 });
 
@@ -40,6 +41,7 @@ export async function createGoal(_prev: FormState, form: FormData): Promise<Form
     title: g.title, description: g.description || null, level: g.level, department_id: g.department_id || null,
     owner_id: g.owner_id, parent_id: g.parent_id || null, period: g.period || null, due_date: g.due_date || null,
     unit: g.unit, start_value: g.start_value, target_value: g.target_value, current_value: g.start_value,
+    category: g.category || null,
     metric: g.metric || null, metric_start: g.metric ? g.metric_start || new Date().toISOString().slice(0, 10) : null,
     created_by: session.profile.id,
   }).select("id").single();

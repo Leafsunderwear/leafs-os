@@ -38,6 +38,19 @@ async function DashboardInner() {
         <Link href="/studio/create" className="muted small">Advanced options →</Link>
       </div>
 
+      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="How it works">
+        {[
+          ["1", "Pick what to make", "An ad, a product photo, a new background — or start from scratch."],
+          ["2", "Describe it", "Add a reference or a product. Nano Banana 3 makes the images; Claude checks them against the brand rules."],
+          ["3", "Review and send", "Compare versions, ask for changes, then send the best one to Creative Management for approval."],
+        ].map(([n, t, d]) => (
+          <li key={n} className="card row" style={{ gap: 12, alignItems: "flex-start" }}>
+            <span style={{ width: 26, height: 26, borderRadius: 999, background: "var(--color-brand)", color: "var(--color-on-brand)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 13, flexShrink: 0 }}>{n}</span>
+            <span className="stack" style={{ gap: 2 }}><strong style={{ fontSize: 14 }}>{t}</strong><span className="muted small">{d}</span></span>
+          </li>
+        ))}
+      </ol>
+
       <TaskTiles />
 
       {setup.some((s) => !s.ok) && (
@@ -63,7 +76,10 @@ async function DashboardInner() {
       <div className="stack">
         <div className="row between">
           <h2>Recent creatives</h2>
-          <Link href="/studio/history" className="muted small">View all →</Link>
+          <span className="row" style={{ gap: 12 }}>
+            <span className="muted small">Every project, version and image is saved in LEAFS OS.</span>
+            <Link href="/studio/history" className="muted small">View all →</Link>
+          </span>
         </div>
         {projects.length === 0 ? (
           <div className="card muted">No creatives yet. Pick a task above to start.</div>

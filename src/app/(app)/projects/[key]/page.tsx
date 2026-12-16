@@ -8,7 +8,7 @@ import { Members } from "./members";
 import { NewTaskForm } from "./new-task-form";
 import { ProjectCalendar, ProjectTimeline } from "./time-views";
 import { cn } from "@/components/ui/primitives";
-import { getPeople, getProject, getStatuses } from "@/lib/projects";
+import { getFolders, getPeople, getProject, getStatuses } from "@/lib/projects";
 import { getSession } from "@/lib/session";
 import { localDate } from "@/lib/time";
 
@@ -30,7 +30,7 @@ export default async function ProjectPage({
   const session = await getSession();
   const detail = await getProject(key, session.profile.id);
   if (!detail) notFound();
-  const [statuses, people] = await Promise.all([getStatuses(), getPeople()]);
+  const [statuses, people, folders] = await Promise.all([getStatuses(), getPeople(), getFolders()]);
   const { project, tasks, members, myRole, groups } = detail;
   const canEdit =
     session.access.can("projects.write_all") || myRole === "owner" || myRole === "editor" ||
@@ -61,7 +61,7 @@ export default async function ProjectPage({
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-2">
-          {canEdit && <BoardSettings project={project} />}
+          {canEdit && <BoardSettings project={project} folders={folders} columns={detail.columns} groups={groups} />}
           <Members
             projectId={project.id}
             projectKey={project.key}
@@ -94,7 +94,7 @@ export default async function ProjectPage({
       {canEdit && active !== "table" && <NewTaskForm projectId={project.id} projectKey={project.key} statuses={statuses} people={people} />}
 
       {active === "board" && <Board tasks={tasks} statuses={statuses} projectKey={project.key} canEdit={canEdit} />}
-      {active === "table" && <TableView tasks={tasks} groups={groups} statuses={statuses} people={people} projectId={project.id} projectKey={project.key} canEdit={canEdit} />}
+      {active === "table" && <TableView tasks={tasks} groups={groups} statuses={statuses} people={people} projectId={project.id} projectKey={project.key} canEdit={canEdit} columns={detail.columns} values={detail.values} />}
       {active === "calendar" && <ProjectCalendar tasks={tasks} projectKey={project.key} month={month} />}
       {active === "timeline" && <ProjectTimeline tasks={tasks} projectKey={project.key} month={month} />}
     </div>

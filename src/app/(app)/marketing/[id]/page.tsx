@@ -56,7 +56,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="text-[15px] font-semibold">Creatives <span className="text-xs font-normal text-ink-2">{linked.length}</span></h2>
-          <Link href={`/creative?campaign=${c.id}`} className="text-sm font-medium text-brand">Open in Creative Studio →</Link>
+          <Link href={`/creative?campaign=${c.id}`} className="text-sm font-medium text-brand">Open in Creative Management →</Link>
         </div>
         {linked.length === 0 ? <p className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-2">No creatives linked yet. Open a creative and choose this campaign under Campaign.</p> : (
           <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">

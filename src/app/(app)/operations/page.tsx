@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { KeyRound } from "lucide-react";
+import { HubGrid } from "./hub-grid";
 import { NewTemplateButton, StartOnboarding } from "./onboarding-forms";
+import { OpsNav } from "./ops-nav";
 import { ToolsTable } from "./tools-table";
 import { AvatarStack } from "@/components/people";
-import { cn } from "@/components/ui/primitives";
 import { isPreview } from "@/lib/env";
 import { getOnboardings, getTemplates, getTools } from "@/lib/operations";
 import { getPeople } from "@/lib/projects";
@@ -13,20 +14,34 @@ import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Operations" };
 
-const TABS = [{ id: "onboardings", label: "Onboardings" }, { id: "tools", label: "Tools & access" }] as const;
-
 export default async function OperationsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const session = await getSession();
   const canRead = session.access.canAny(["ops.read", "ops.write"]);
   const canWrite = session.access.canAnywhere("ops.write") && !isPreview;
   const { tab: t } = await searchParams;
-  const tab = t === "tools" ? "tools" : "onboardings";
+  const tab = canRead && (t === "tools" || t === "onboardings") ? t : "hubs";
   const [onboardings, templates, tools, people] = await Promise.all([getOnboardings(), canRead ? getTemplates() : [], canRead && tab === "tools" ? getTools() : [], getPeople()]);
-  // People without the Operations workspace only see their own onboarding.
-  if (!canRead) {
+  if (!canRead && !session.access.canAny(["wiki.read", "assets.read"])) {
+    // People without the Operations workspace only see their own onboarding.
     const mine = onboardings.find((o) => !o.completed_at) ?? onboardings[0];
     if (mine) redirect(`/operations/onboardings/${mine.id}`);
     redirect("/home");
+  }
+  if (tab === "hubs") {
+    const mine = onboardings.find((o) => !o.completed_at && o.person_id === session.profile.id);
+    return (
+      <div className="flex flex-col gap-6">
+        <OpsNav active="hubs" access={session.access} title="Operations"
+          intro="The company hub. Every department has its own space with its SOPs, knowledge and people. The Wiki, brand assets, onboardings and tools live here too." />
+        {mine && (
+          <Link href={`/operations/onboardings/${mine.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-brand/40 bg-brand-tint/50 px-4 py-3 hover:bg-brand-tint">
+            <span className="flex flex-col"><span className="text-sm font-medium">Continue your onboarding</span><span className="text-xs text-ink-2">{mine.template_title} · {mine.done}/{mine.total} done</span></span>
+            <span className="text-sm font-medium text-brand">Open →</span>
+          </Link>
+        )}
+        <HubGrid />
+      </div>
+    );
   }
   const active = onboardings.filter((o) => !o.completed_at);
   const done = onboardings.filter((o) => o.completed_at);
@@ -34,18 +49,8 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Operations</h1>
-        <p className="text-ink-2">Onboard new people step by step, and keep track of which tools we use, what they cost and who has access.</p>
-      </div>
-      <nav aria-label="Sections" className="flex flex-wrap gap-1 border-b border-line">
-        {TABS.map((x) => (
-          <Link key={x.id} href={`/operations?tab=${x.id}`} aria-current={tab === x.id ? "page" : undefined}
-            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === x.id ? "border-brand font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink")}>{x.label}</Link>
-        ))}
-        <Link href="/command-center?tab=stock" className="-mb-px border-b-2 border-transparent px-3 py-2 text-sm text-ink-2 hover:text-ink">Stock ↗</Link>
-      </nav>
-
+      <OpsNav active={tab} access={session.access} title={tab === "tools" ? "Tools & access" : "Onboardings"}
+        intro={tab === "tools" ? "Which tools we use, what they cost and who has access. Passwords never live here." : "Onboard new people step by step, from a template per role."} />
       {tab === "onboardings" ? (
         <>
           <section className="flex flex-col gap-3">

@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 /**
- * "Send to review": puts the chosen image(s) into the Creative Studio as a new version of an
- * existing creative, or as a new creative in Review. Approval then happens in the Creative Studio.
+ * "Send to review": puts the chosen image(s) into the Creative Management as a new version of an
+ * existing creative, or as a new creative in Review. Approval then happens in the Creative Management.
  */
 export function SendToReview({ assetIds, defaultTitle }: { assetIds: string[]; defaultTitle: string }) {
   const [open, setOpen] = useState(false);
@@ -39,7 +39,7 @@ export function SendToReview({ assetIds, defaultTitle }: { assetIds: string[]; d
       <button type="button" className="btn btn-primary btn-sm" onClick={() => { setOpen((o) => !o); setMsg(null); }}>Send to review</button>
       {open && (
         <div className="card" style={{ position: "absolute", right: 0, top: "calc(100% + 6px)", width: 320, zIndex: 40, display: "flex", flexDirection: "column", gap: 10, boxShadow: "0 12px 32px rgba(0,0,0,.14)" }}>
-          <strong style={{ fontSize: 13 }}>Send {assetIds.length > 1 ? `${assetIds.length} images` : "this image"} to the Creative Studio</strong>
+          <strong style={{ fontSize: 13 }}>Send {assetIds.length > 1 ? `${assetIds.length} images` : "this image"} to the Creative Management</strong>
           <label className="label" style={{ flexDirection: "column", gap: 4 }}>
             Creative
             <select className="select" value={target} onChange={(e) => setTarget(e.target.value)}>
@@ -53,7 +53,7 @@ export function SendToReview({ assetIds, defaultTitle }: { assetIds: string[]; d
               <input className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />
             </label>
           )}
-          <p className="small muted">It arrives as a new version, waiting for review. Approving happens in the Creative Studio.</p>
+          <p className="small muted">It arrives as a new version, waiting for review. Approving happens in the Creative Management.</p>
           {msg && (msg.ok
             ? <div className="alert alert-info">{msg.text} <a href={`/creative/${msg.number}`} style={{ textDecoration: "underline" }}>Open</a></div>
             : <div className="alert alert-fail">{msg.text}</div>)}

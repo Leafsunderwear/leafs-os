@@ -499,4 +499,28 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     expect(await as("sanne", () => sql("select * from campaigns"))).toHaveLength(0);
     await as("eva", () => expectDenied(sql("insert into campaigns (name) values ('x')")));
   });
+  it("custom columns and folders: board editors add columns and values, values stay on their own board; research chats are private", async () => {
+    let col = "";
+    await asCommit("mitch", async () => {
+      col = (await sql<{ id: string }>("insert into board_columns (project_id, name, type) values ($1, 'Budget', 'money') returning id", [ids.CRE]))[0].id;
+      await sql("insert into board_columns (project_id, name, type) values ($1, 'Owner sign-off', 'checkbox')", [ids.LEAD]);
+      await sql("insert into project_folders (name) values ('Launch Q1')");
+    });
+    expect(await as("eva", () => sql("select name from board_columns"))).toEqual([{ name: "Budget" }]); // not the LEAD board
+    await as("eva", () => expectDenied(sql("insert into board_columns (project_id, name, type) values ($1, 'x', 'text')", [ids.LEAD])));
+    expect(await as("mitch", () => sql("insert into task_column_values (task_id, column_id, value) values ($1, $2, '120') returning task_id", [ids.cre1, col]))).toHaveLength(1);
+    await as("mitch", () => expectDenied(sql("insert into task_column_values (task_id, column_id, value) values ($1, $2, '1')", [ids.mkt1, col]))); // task of another board
+    expect(await as("eva", () => sql("select name from project_folders"))).toHaveLength(1);
+    await as("jordy", () => expectDenied(sql("insert into project_folders (name) values ('x')")));
+    // Research: only with research.use, and every chat is private to its owner.
+    let chat = "";
+    await asCommit("mitch", async () => {
+      chat = (await sql<{ id: string }>("insert into research_chats (title) values ('Riding up') returning id"))[0].id;
+      await sql("insert into research_messages (chat_id, role, content) values ($1, 'user', 'q')", [chat]);
+    });
+    expect(await as("nick", () => sql("select * from research_chats"))).toHaveLength(0);
+    expect(await as("nick", () => sql("select * from research_messages"))).toHaveLength(0);
+    await as("eva", () => expectDenied(sql("insert into research_chats (title) values ('x')")));    // employee: no research.use
+    expect(await as("mitch", () => sql("select * from research_messages"))).toHaveLength(1);
+  });
 });

@@ -1,18 +1,20 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AlertTriangle, CheckCircle2, CircleSlash, PackageX } from "lucide-react";
+import { FinancialsReport } from "./financials";
 import { KpiTile } from "./kpi-tile";
 import { SyncButton } from "./sync-button";
 import { BarList, ShareBar, TrendChart } from "@/components/charts";
 import { cn, relativeTime } from "@/components/ui/primitives";
 import { getDashboard, type IntegrationState } from "@/lib/command-center";
+import { getFinancials } from "@/lib/financials";
 import { fmt } from "@/lib/format";
 import { getDepartments } from "@/lib/projects";
 import { getSession } from "@/lib/session";
 import { sourceVisibility } from "@/lib/visibility";
 import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Command Center" };
+export const metadata: Metadata = { title: "Data" };
 export const maxDuration = 300;
 
 const RANGES = [7, 30, 90];
@@ -22,6 +24,7 @@ const BAR_KPIS = new Set(["revenue", "orders", "sessions", "email", "tickets", "
 /** Report tabs: which headline numbers each one shows (only those with data appear). */
 const TABS = [
   { id: "overview", label: "Overview", kpis: ["revenue", "orders", "aov", "conversion", "meta_spend", "mer", "email", "sessions"] },
+  { id: "profit", label: "Revenue & profit", kpis: [] },
   { id: "ads", label: "Meta Ads", kpis: ["meta_spend", "meta_value", "roas", "mer", "cpa", "ctr", "cpm"] },
   { id: "email", label: "Email", kpis: ["email"] },
   { id: "stock", label: "Stock", kpis: [] },
@@ -35,7 +38,11 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
   const [session, departments] = await Promise.all([getSession(), getDepartments()]);
   const canSee = sourceVisibility(session.access, departments);
   if (!canSee.shopify && !canSee.commslayer && !canSee.klaviyo) redirect("/home");
-  const d = await getDashboard(range, canSee);
+  const canCosts = session.access.canAny(["finance.read", "finance.write"]);
+  const [d, financials] = await Promise.all([
+    getDashboard(range, canSee),
+    tab === "profit" && canSee.shopify ? getFinancials(range, { costs: canCosts }) : Promise.resolve(null),
+  ]);
   const allKpis = d.kpis;
   const order = TABS.find((t) => t.id === tab)!.kpis as readonly string[];
   d.kpis = order.map((key) => allKpis.find((k) => k.key === key)).filter((k): k is (typeof allKpis)[number] => !!k);
@@ -51,7 +58,7 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Command Center</h1>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Data</h1>
           <p className="text-ink-2">
             {lastOk ? <>Figures updated {relativeTime(lastOk)} · refreshed daily around 05:00</> : "No figures yet. Connect the sources below and run the first sync."}
           </p>
@@ -70,13 +77,14 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
       <Sources sources={visibleSources.map((s) => status.get(s) ?? { source: s, status: "never", message: null, last_ok_at: null, last_run_at: null })} />
 
       <nav aria-label="Reports" className="flex flex-wrap gap-1 border-b border-line">
-        {TABS.filter((t) => (t.id !== "ads" || canSee.meta) && (t.id !== "email" || canSee.klaviyo) && (t.id !== "stock" || d.stock.length > 0 || canSee.shopify)).map((t) => (
+        {TABS.filter((t) => (t.id !== "profit" || canSee.shopify) && (t.id !== "ads" || canSee.meta) && (t.id !== "email" || canSee.klaviyo) && (t.id !== "stock" || d.stock.length > 0 || canSee.shopify)).map((t) => (
           <Link key={t.id} href={tabHref(t.id)} scroll={false} aria-current={tab === t.id ? "page" : undefined}
             className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === t.id ? "border-brand font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink")}>{t.label}</Link>
         ))}
       </nav>
 
-      {tab === "ads" && !canSee.meta ? null : tab === "ads" && !status.get("meta")?.last_ok_at && d.kpis.length === 0 ? (
+      {tab === "profit" ? (financials ? <FinancialsReport f={financials} canCosts={canCosts} /> : null)
+      : tab === "ads" && !canSee.meta ? null : tab === "ads" && !status.get("meta")?.last_ok_at && d.kpis.length === 0 ? (
         <div className="flex flex-col gap-2 rounded-lg border border-dashed border-line-strong px-5 py-8 text-sm text-ink-body">
           <p className="font-medium text-ink">Meta Ads is not connected yet.</p>
           <p className="text-ink-2">Once META_ACCESS_TOKEN and META_AD_ACCOUNT_ID are set, the daily sync adds spend, ROAS, MER, cost per purchase and results per campaign here.</p>

@@ -124,7 +124,7 @@ export function AssetBrowser({ section, assets, designs, canWrite, canAi, shopif
       {shownDesigns.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[15px] font-semibold">From the Creative Studio <span className="text-xs font-normal text-ink-2">{shownDesigns.length}</span></h2>
+            <h2 className="text-[15px] font-semibold">From the Creative Management <span className="text-xs font-normal text-ink-2">{shownDesigns.length}</span></h2>
             <span className="text-xs text-ink-2">Approved and live creatives appear here automatically</span>
           </div>
           <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
@@ -143,7 +143,7 @@ export function AssetBrowser({ section, assets, designs, canWrite, canAi, shopif
 
       {visible.length === 0 && shownDesigns.length === 0 && assets.length > 0 && (
         <p className="rounded-lg border border-dashed border-line-strong px-4 py-10 text-center text-sm text-ink-2">
-          {q ? "Nothing matches this search." : section === "designs" ? "No approved designs yet. Creatives appear here once they are approved in the Creative Studio." : "Nothing here yet."}
+          {q ? "Nothing matches this search." : section === "designs" ? "No approved designs yet. Creatives appear here once they are approved in the Creative Management." : "Nothing here yet."}
         </p>
       )}
 

@@ -10,14 +10,15 @@ import { CHANNEL_LABEL, FORMAT_LABEL, REVIEW_LABEL, STAGES, STAGE_DOT, creativeI
 import { getDepartments, getPeople } from "@/lib/projects";
 import { getSession } from "@/lib/session";
 import { getCreatives } from "@/lib/studio";
+import { addDays } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Creative Studio" };
+export const metadata: Metadata = { title: "Creative Management" };
 
 export default async function CreativePage({ searchParams }: { searchParams: Promise<{ view?: string; who?: string; format?: string; new?: string; week?: string; campaign?: string }> }) {
   const { view = "planning", who = "all", format = "all", new: openNew, week = new Date().toISOString().slice(0, 10), campaign = "all" } = await searchParams;
   const [session, allCreatives, people, departments, campaignList] = await Promise.all([getSession(), getCreatives(), getPeople(), getDepartments(), getCampaigns()]);
   const all = campaign === "all" ? allCreatives : allCreatives.filter((c) => c.campaign_id === campaign);
-  const campaignMap = new Map(campaignList.map((c) => [c.id, { name: c.name, color: c.color }]));
+  const campaignMap = Object.fromEntries(campaignList.map((c) => [c.id, { name: c.name, color: c.color }]));
   const me = session.profile.id;
   const creatives = all
     .filter((c) => who === "all" || (who === "mine" ? c.assignee_id === me || c.owner_id === me : c.assignee_id === who))
@@ -37,7 +38,7 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Creative Studio</h1>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Creative Management</h1>
           <p className="text-ink-2">Plan which creatives go live when, then take each from brief to approved: versions and review in one place.{inReview > 0 && <> <span className="font-medium text-ink">{inReview} waiting for review.</span></>}</p>
         </div>
         <nav aria-label="View" className="flex rounded-md border border-line p-0.5">
@@ -78,7 +79,8 @@ export default async function CreativePage({ searchParams }: { searchParams: Pro
           No creatives yet. Add your first idea: a working title and the angle is enough.
         </p>
       ) : view === "planning" ? (
-        <Planning creatives={creatives} week={week} href={q} campaigns={campaignMap} />
+        <Planning creatives={creatives} week={week} campaigns={campaignMap} canWrite={!session.preview && session.access.canAnywhere("creative.write")}
+          nav={{ prev: q({ week: addDays(week, -28) }), next: q({ week: addDays(week, 28) }), today: q({ week: today }) }} />
       ) : view === "list" ? (
         <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full min-w-[760px] text-sm">
