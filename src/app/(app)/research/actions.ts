@@ -85,9 +85,39 @@ export async function refreshAdScrape() {
 const PageInput = z.object({
   naam: z.string().trim().min(1, "Give the page a name").max(120),
   merk: z.string().trim().min(1, "Which brand is it?").max(80),
-  url: z.string().trim().url("Paste the full link of the Facebook page or Ad Library page").max(500)
-    .refine((u) => /^https:\/\/(www\.)?facebook\.com\//i.test(u), "Use a facebook.com link (the page, or its Ad Library page)"),
+  url: z.string().trim().max(500).refine((u) => /^\d{6,}$/.test(u) || /^https:\/\/(www\.)?facebook\.com\//i.test(u),
+    "Paste the page's Ad Library link (best), its facebook.com link, or its page ID"),
 });
+
+const BrandInput = z.object({
+  merk: z.string().trim().min(1, "Give the brand a name").max(80),
+  soort: z.enum(["competitor", "inspiration"]),
+  actief: z.boolean(),
+  landen: z.array(z.string().regex(/^([A-Z]{2}|ALL)$/)).min(1, "Pick at least one country").max(30),
+  alleen_actief: z.boolean(),
+  media: z.enum(["all", "video", "image"]),
+  notities: z.string().trim().max(1000).nullable(),
+});
+
+export async function saveTrackedBrand(input: z.input<typeof BrandInput>, oldName?: string): Promise<{ ok: boolean; message: string }> {
+  const s = await canScrape();
+  if (!s) return { ok: false, message: "Only founders can change which brands are tracked." };
+  const b = BrandInput.safeParse(input);
+  if (!b.success) return { ok: false, message: b.error.issues[0].message };
+  const { saveBrand } = await import("@/lib/ad-library");
+  try { await saveBrand({ ...b.data, notities: b.data.notities || null }, oldName); } catch (e) { return { ok: false, message: (e as Error).message }; }
+  revalidatePath("/research");
+  return { ok: true, message: "" };
+}
+
+export async function deleteTrackedBrand(merk: string): Promise<{ ok: boolean; message: string }> {
+  const s = await canScrape();
+  if (!s) return { ok: false, message: "Only founders can change which brands are tracked." };
+  const { deleteBrand } = await import("@/lib/ad-library");
+  try { await deleteBrand(z.string().min(1).max(80).parse(merk)); } catch (e) { return { ok: false, message: (e as Error).message }; }
+  revalidatePath("/research");
+  return { ok: true, message: "" };
+}
 
 export async function addAdPage(input: z.input<typeof PageInput>): Promise<{ ok: boolean; message: string }> {
   const s = await canScrape();

@@ -19,6 +19,8 @@ export interface NavItem {
   icon: IconName;
   /** Shown when the user holds any of these permissions (in any scope). Empty = every active user. */
   anyOf: string[];
+  /** Being built: shown with an "In progress" mark in the menu. */
+  inProgress?: boolean;
   /** Roadmap phase in which the module becomes real; undefined = available now. */
   phase?: number;
   group: NavGroup;
@@ -30,7 +32,7 @@ export const NAV: NavItem[] = [
   { label: "Calendar", href: "/calendar", icon: "calendar", anyOf: [], group: "personal" },
   { label: "Data", href: "/command-center", icon: "chart", anyOf: ["commandcenter.read", "commandcenter.read_marketing"], group: "insights" },
   { label: "Goals", href: "/goals", icon: "target", anyOf: ["company.read"], group: "insights" },
-  { label: "Research", href: "/research", icon: "database", anyOf: ["research.use"], group: "insights" },
+  { label: "Research", href: "/research", icon: "database", anyOf: ["research.use"], group: "insights", inProgress: true },
   { label: "Projects", href: "/projects", icon: "folder", anyOf: [], group: "work" },
   { label: "Creative Management", short: "Creatives", href: "/creative", icon: "film", anyOf: ["creative.read", "creative.read_assigned"], group: "work" },
   { label: "AI Studio", href: "/studio", icon: "sparkles", anyOf: ["studio.use"], group: "work" },

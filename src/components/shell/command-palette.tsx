@@ -87,7 +87,7 @@ export function CommandPalette({ items }: { items: NavItem[] }) {
           </Command.Group>
           <Command.Group heading="Go to" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-ink-2">
             {items.map((i) => (
-              <PaletteItem key={i.href} onSelect={() => go(i.href)} label={i.label} icon={i.icon} hint={i.phase ? `Phase ${i.phase}` : undefined} />
+              <PaletteItem key={i.href} onSelect={() => go(i.href)} label={i.label} icon={i.icon} hint={i.inProgress ? "In progress" : i.phase ? `Phase ${i.phase}` : undefined} />
             ))}
           </Command.Group>
         </Command.List>

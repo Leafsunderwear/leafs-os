@@ -5,7 +5,7 @@ import { Database, MessageSquare, Plus } from "lucide-react";
 import type { ChatMessage } from "./actions";
 import { AdScraper } from "./ad-scraper";
 import { ChatPanel } from "./chat-panel";
-import { apifyConfigured, getFollowedPages, getLastRun, type FollowedPage, type ScrapeRun } from "@/lib/ad-library";
+import { AD_LIBRARY_STATUS, apifyConfigured, getLastRun, getTrackedBrands, type ScrapeRun, type TrackedBrand } from "@/lib/ad-library";
 import { cn, relativeTime } from "@/components/ui/primitives";
 import { fmt } from "@/lib/format";
 import { databankConfigured, getDatabankOverview, researchConfigured, type DatabankOverview } from "@/lib/research";
@@ -22,9 +22,9 @@ export default async function ResearchPage({ searchParams }: { searchParams: Pro
   const configured = researchConfigured();
   let overview: DatabankOverview | null = null;
   let overviewError = "";
-  let followed: FollowedPage[] = [];
+  let brands: TrackedBrand[] = [];
   let lastRun: ScrapeRun | null = null;
-  try { [overview, followed, lastRun] = await Promise.all([getDatabankOverview(), getFollowedPages(), databankConfigured() ? getLastRun() : null]); } catch (e) { overviewError = (e as Error).message; }
+  try { [overview, brands, lastRun] = await Promise.all([getDatabankOverview(), getTrackedBrands(), databankConfigured() ? getLastRun() : null]); } catch (e) { overviewError = (e as Error).message; }
 
   let chats: { id: string; title: string; updated_at: string }[] = [];
   let messages: ChatMessage[] = [];
@@ -43,7 +43,7 @@ export default async function ResearchPage({ searchParams }: { searchParams: Pro
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Research</h1>
+          <h1 className="flex items-center gap-3 text-[26px] font-semibold tracking-[-0.02em]">Research{AD_LIBRARY_STATUS === "in_progress" && <span className="rounded-full bg-warn-bg px-2.5 py-0.5 text-xs font-medium tracking-normal text-warn-ink">In progress</span>}</h1>
           <p className="max-w-3xl text-ink-2">Ask the databank anything: what customers say, which competitor ads are running longest, and turn it into concepts for LEAFS. Every answer shows the quotes and ads it is based on.</p>
         </div>
       </div>
@@ -52,7 +52,7 @@ export default async function ResearchPage({ searchParams }: { searchParams: Pro
         <Stat label="Customer quotes" value={overview ? fmt(overview.klanttaal, "int") : "—"} note={overview ? `${Object.keys(overview.per_bron ?? {}).length} sources` : "Not connected"} />
         <Stat label="Brands with reviews" value={overview?.merken ? String(overview.merken.length) : "—"} note={overview?.merken?.slice(0, 3).join(", ") ?? ""} />
         <Stat label="Competitor ads" value={overview ? fmt(overview.advertenties, "int") : "—"} note={overview ? (overview.advertenties ? `${fmt(overview.advertenties_actief, "int")} active` : "Ad Library import not run yet") : ""} />
-        <Stat label="Pages followed" value={overview ? String(overview.gevolgde_paginas) : "—"} note={overview?.laatste_ads_import ? `Last import ${relativeTime(overview.laatste_ads_import)}` : "Meta Ad Library"} />
+        <Stat label="Brands tracked" value={databankConfigured() ? String(brands.length) : "—"} note={overview?.laatste_ads_import ? `Last import ${relativeTime(overview.laatste_ads_import)}` : "Meta Ad Library"} />
       </section>
 
       {!configured && (
@@ -63,7 +63,7 @@ export default async function ResearchPage({ searchParams }: { searchParams: Pro
       )}
       {overviewError && <p className="text-sm text-danger">Databank: {overviewError}</p>}
 
-      <AdScraper pages={followed} lastRun={lastRun} canRun={session.access.isSuperAdmin && !session.preview}
+      <AdScraper brands={brands} lastRun={lastRun} canEdit={session.access.isSuperAdmin && !session.preview} inProgress={AD_LIBRARY_STATUS === "in_progress"}
         configured={{ apify: apifyConfigured(), databank: databankConfigured() }} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">

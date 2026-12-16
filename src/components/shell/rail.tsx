@@ -54,6 +54,9 @@ export function Rail({ items, unread }: { items: NavItem[]; unread: number }) {
             <span className={cn("w-full truncate text-center text-[10.5px] leading-tight", active ? "font-semibold" : "text-ink-2")}>{item.short ?? item.label}</span>
           )}
           {open && item.phase && <span className="shrink-0 text-[11px] text-ink-2">Soon</span>}
+          {item.inProgress && (open
+            ? <span className="shrink-0 rounded-full bg-warn-bg px-1.5 text-[10px] font-medium leading-4 text-warn-ink">In progress</span>
+            : <span title="In progress" aria-label="In progress" className="absolute right-3 top-1.5 h-2 w-2 rounded-full bg-[#c98a00] ring-2 ring-bg" />)}
           {badge && (
             <span className={cn("rounded-full bg-brand px-1.5 text-[10px] font-semibold leading-4 text-on-brand", !open && "absolute right-2 top-1")}>{badge}</span>
           )}
