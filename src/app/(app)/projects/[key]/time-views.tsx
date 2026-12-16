@@ -50,7 +50,7 @@ export function ProjectCalendar({ tasks, projectKey, month }: { tasks: ProjectTa
               <div key={d} className={cn("flex min-h-[104px] flex-col gap-1 border-line p-1.5", i % 7 !== 6 && "border-r", i < 35 && "border-b", !inMonth && "bg-bg-subtle/60")}>
                 <span className={cn("self-start rounded px-1 text-xs", d === today ? "bg-brand font-semibold text-white" : inMonth ? "text-ink" : "text-ink-2/70")}>{dayNum(d)}</span>
                 {items.slice(0, 3).map((t) => (
-                  <Link key={t.id} href={`/tasks/${t.identifier}`} title={t.title}
+                  <Link key={t.id} href={`/projects/${projectKey}?view=calendar&month=${month}&task=${t.identifier}`} scroll={false} title={t.title}
                     className={cn("flex items-center gap-1.5 truncate rounded border border-line bg-bg px-1.5 py-0.5 text-xs hover:border-line-strong", isClosed(t) && "text-ink-2 line-through")}>
                     <StatusDot category={t.status?.category ?? "unstarted"} color={t.status?.color ?? "#8a918d"} />
                     <span className="truncate">{t.title}</span>
@@ -102,7 +102,7 @@ export function ProjectTimeline({ tasks, projectKey, month }: { tasks: ProjectTa
             const overdue = t.due_date! < today;
             return (
               <div key={t.id} className="grid grid-cols-[240px_1fr] border-b border-line last:border-b-0 hover:bg-bg-subtle/60">
-                <Link href={`/tasks/${t.identifier}`} className="flex min-w-0 items-center gap-2 px-3 py-2 text-sm">
+                <Link href={`/projects/${projectKey}?view=timeline&month=${month}&task=${t.identifier}`} scroll={false} className="flex min-w-0 items-center gap-2 px-3 py-2 text-sm">
                   <StatusDot category={t.status?.category ?? "unstarted"} color={t.status?.color ?? "#8a918d"} />
                   <span className="truncate hover:text-brand">{t.title}</span>
                 </Link>

@@ -83,7 +83,7 @@ export async function getProject(key: string, userId: string): Promise<ProjectDe
       members: people.map((x, i) => ({ person: { id: x.id, full_name: x.full_name, email: x.email, avatar_url: null }, role: i === 0 ? "owner" : "editor" })),
       tasks: p.key === "CRE" ? demo.demoProjectTasks : [],
       groups: p.key === "CRE" ? demo.demoGroups : [],
-      columns: [], values: {},
+      columns: p.key === "CRE" ? DEMO_COLUMNS : [], values: p.key === "CRE" ? demoValues() : {},
     };
   }
   const supabase = await createClient();
@@ -165,4 +165,18 @@ export async function getTask(identifier: string): Promise<TaskDetail | null> {
       id: e.id, actor: (e.actor_id && name.get(e.actor_id)) || "Someone", text: VERB[e.verb] ?? e.verb, at: e.created_at,
     })),
   };
+}
+
+// ---- demo columns (preview mode only) ----
+const DEMO_COLUMNS: BoardColumn[] = [
+  { id: "dc1", project_id: "p1", name: "Budget", type: "money", options: [], position: 1 },
+  { id: "dc2", project_id: "p1", name: "Channel", type: "select", options: [{ id: "m", label: "Meta", color: "#579bfc" }, { id: "t", label: "TikTok", color: "#a25ddc" }], position: 2 },
+  { id: "dc3", project_id: "p1", name: "Reviewer", type: "person", options: [], position: 3 },
+  { id: "dc4", project_id: "p1", name: "Frame.io", type: "link", options: [], position: 4 },
+  { id: "dc5", project_id: "p1", name: "Approved", type: "checkbox", options: [], position: 5 },
+];
+function demoValues(): Record<string, Record<string, CellValue>> {
+  const out: Record<string, Record<string, CellValue>> = {};
+  demo.demoProjectTasks.forEach((t, i) => { out[t.id] = { dc1: 150 + i * 75, dc2: i % 2 ? "t" : "m", dc5: i % 3 === 0 }; });
+  return out;
 }

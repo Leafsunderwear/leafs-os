@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { ChevronDown, ChevronRight, MoreHorizontal, Plus, UserPlus } from "lucide-react";
+import { Calendar, ChevronDown, ChevronRight, MoreHorizontal, Plus, UserPlus } from "lucide-react";
 import { createGroup, deleteGroup, quickAddTask, setAssignee, setColumnValue, setTaskCell, updateGroup, type BoardResult } from "../actions";
 import { AddColumnButton, ColumnHeader, CustomCell, columnTotal } from "./custom-columns";
 import { AvatarStack, PRIORITY } from "@/components/people";
@@ -67,18 +67,19 @@ export function TableView({ tasks, groups, statuses, people, projectId, projectK
             <GroupHeader group={group} color={color} count={items.length} open={open} onToggle={() => toggle(gid)}
               canEdit={canEdit} projectKey={projectKey} run={run} />
             {open && (
-              <div className="overflow-x-auto rounded-lg border border-line" style={{ borderLeft: `4px solid ${color}` }}>
-                <table className="w-full border-collapse text-sm" style={{ minWidth: 860 + columns.length * 150 }}>
+              <div className="overflow-hidden rounded-xl border border-line" style={{ borderLeft: `4px solid ${color}` }}>
+              <div className="overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
+                <table className="w-full border-separate border-spacing-0 text-sm" style={{ minWidth: 300 + 7 * 130 + columns.length * 160 }}>
                   <thead>
                     <tr className="text-left text-xs text-ink-2">
-                      <th className="border-b border-line px-3 py-2 font-medium">Task</th>
-                      <th className="w-28 border-b border-l border-line px-3 py-2 text-center font-medium">Owner</th>
-                      <th className="w-40 border-b border-l border-line px-2 py-2 text-center font-medium">Status</th>
-                      <th className="w-28 border-b border-l border-line px-2 py-2 text-center font-medium">Priority</th>
-                      <th className="w-36 border-b border-l border-line px-2 py-2 text-center font-medium">Start</th>
-                      <th className="w-36 border-b border-l border-line px-2 py-2 text-center font-medium">Due</th>
+                      <th className="sticky left-0 z-[2] min-w-[300px] border-b border-r border-line bg-bg px-3 py-2 font-medium">Task</th>
+                      <th className="w-28 min-w-[110px] border-b border-l border-line px-3 py-2 text-center font-medium">Owner</th>
+                      <th className="w-40 min-w-[150px] border-b border-l border-line px-2 py-2 text-center font-medium">Status</th>
+                      <th className="w-28 min-w-[110px] border-b border-l border-line px-2 py-2 text-center font-medium">Priority</th>
+                      <th className="w-36 min-w-[130px] border-b border-l border-line px-2 py-2 text-center font-medium">Start</th>
+                      <th className="w-36 min-w-[130px] border-b border-l border-line px-2 py-2 text-center font-medium">Due</th>
                       {columns.map((c) => (
-                        <th key={c.id} className="w-36 border-b border-l border-line px-2 py-2 text-center font-medium">
+                        <th key={c.id} className="w-40 min-w-[160px] border-b border-l border-line px-2 py-2 text-center font-medium">
                           <ColumnHeader col={c} canEdit={canEdit} projectKey={projectKey} run={run} />
                         </th>
                       ))}
@@ -94,7 +95,7 @@ export function TableView({ tasks, groups, statuses, people, projectId, projectK
                     {canEdit && (
                       <tr>
                         <td colSpan={colSpan} className="px-3 py-1.5">
-                          <AddTask onAdd={(title) => run(() => quickAddTask(projectId, projectKey, group?.id ?? null, title))} />
+                          <div className="sticky left-3 w-[min(420px,70vw)]"><AddTask onAdd={(title) => run(() => quickAddTask(projectId, projectKey, group?.id ?? null, title))} /></div>
                         </td>
                       </tr>
                     )}
@@ -102,7 +103,7 @@ export function TableView({ tasks, groups, statuses, people, projectId, projectK
                   {columns.some((c) => columnTotal(c, items.map((t) => values[t.id]?.[c.id]))) && (
                     <tfoot>
                       <tr className="text-xs text-ink-2">
-                        <td colSpan={6} className="px-3 py-1.5 text-right">Total</td>
+                        <td colSpan={6} className="sticky left-0 bg-bg px-3 py-1.5 text-left font-medium">Total</td>
                         {columns.map((c) => <td key={c.id} className="border-l border-line px-2 py-1.5 text-right font-medium tabular-nums text-ink">{columnTotal(c, items.map((t) => values[t.id]?.[c.id])) ?? ""}</td>)}
                         {showMove && <td />}
                         {canEdit && <td />}
@@ -110,6 +111,7 @@ export function TableView({ tasks, groups, statuses, people, projectId, projectK
                     </tfoot>
                   )}
                 </table>
+              </div>
                 {items.length > 0 && <StatusBar items={items} statuses={statuses} />}
               </div>
             )}
@@ -196,8 +198,8 @@ function Row({ t, statuses, people, groups, projectKey, canEdit, patch, run, col
 
   return (
     <tr className="group hover:bg-bg-subtle">
-      <td className="border-b border-line px-3 py-2">
-        <Link href={`/tasks/${t.identifier}`} className="flex items-center gap-2">
+      <td className="sticky left-0 z-[1] min-w-[300px] max-w-[420px] border-b border-r border-line bg-bg px-3 py-2 group-hover:bg-bg-subtle">
+        <Link href={`/projects/${projectKey}?view=table&task=${t.identifier}`} scroll={false} className="flex items-center gap-2">
           <span className={cn("truncate font-medium group-hover:text-brand", done && "text-ink-2 line-through")}>{t.title}</span>
           <span className="shrink-0 font-mono text-[11px] text-ink-2">{t.identifier}</span>
         </Link>
@@ -264,8 +266,9 @@ function DateCell({ value, label, canEdit, danger, onChange }: { value: string |
   if (!canEdit) return <span className={cn("block text-center text-xs", danger ? "font-medium text-danger" : "text-ink-body")}>{text || "—"}</span>;
   return (
     <label className={cn("relative flex h-8 cursor-pointer items-center justify-center rounded text-xs hover:bg-bg-muted", danger ? "font-medium text-danger" : value ? "text-ink-body" : "text-ink-2")}>
-      <span aria-hidden="true">{text || "—"}</span>
+      <span aria-hidden="true" className="flex items-center gap-1">{text || <><Calendar size={13} className="opacity-0 transition group-hover:opacity-60" />—</>}</span>
       <input type="date" aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value)}
+        onClick={(e) => { try { e.currentTarget.showPicker(); } catch {} }}
         className="absolute inset-0 cursor-pointer opacity-0" />
     </label>
   );

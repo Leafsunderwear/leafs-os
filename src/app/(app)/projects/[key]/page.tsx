@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { Board } from "./board";
 import { BoardSettings } from "./board-settings";
 import { TableView } from "./table-view";
+import { TaskDrawer } from "./task-drawer";
+import { getTaskPanel } from "@/lib/task-panel";
 import { Members } from "./members";
 import { NewTaskForm } from "./new-task-form";
 import { ProjectCalendar, ProjectTimeline } from "./time-views";
@@ -25,12 +27,15 @@ const VIEWS = [
 
 export default async function ProjectPage({
   params, searchParams,
-}: { params: Promise<{ key: string }>; searchParams: Promise<{ view?: string; month?: string }> }) {
-  const [{ key }, { view = "table", month: monthParam }] = await Promise.all([params, searchParams]);
+}: { params: Promise<{ key: string }>; searchParams: Promise<{ view?: string; month?: string; task?: string }> }) {
+  const [{ key }, { view = "table", month: monthParam, task: taskParam }] = await Promise.all([params, searchParams]);
   const session = await getSession();
   const detail = await getProject(key, session.profile.id);
   if (!detail) notFound();
-  const [statuses, people, folders] = await Promise.all([getStatuses(), getPeople(), getFolders()]);
+  const [statuses, people, folders, panel] = await Promise.all([
+    getStatuses(), getPeople(), getFolders(),
+    taskParam && /^[A-Za-z0-9]+-\d+$/.test(taskParam) ? getTaskPanel(taskParam) : Promise.resolve(null),
+  ]);
   const { project, tasks, members, myRole, groups } = detail;
   const canEdit =
     session.access.can("projects.write_all") || myRole === "owner" || myRole === "editor" ||
@@ -96,6 +101,11 @@ export default async function ProjectPage({
       {active === "board" && <Board tasks={tasks} statuses={statuses} projectKey={project.key} canEdit={canEdit} />}
       {active === "table" && <TableView tasks={tasks} groups={groups} statuses={statuses} people={people} projectId={project.id} projectKey={project.key} canEdit={canEdit} columns={detail.columns} values={detail.values} />}
       {active === "calendar" && <ProjectCalendar tasks={tasks} projectKey={project.key} month={month} />}
+      {panel && panel.task.project?.key === project.key && (
+        <TaskDrawer panel={panel} projectKey={project.key} statuses={statuses} people={people} groups={groups} columns={detail.columns}
+          values={detail.values[panel.task.id] ?? {}} canEdit={canEdit} me={session.profile.id}
+          closeHref={`/projects/${project.key}?view=${active}${active === "calendar" || active === "timeline" ? `&month=${month}` : ""}`} />
+      )}
       {active === "timeline" && <ProjectTimeline tasks={tasks} projectKey={project.key} month={month} />}
     </div>
   );

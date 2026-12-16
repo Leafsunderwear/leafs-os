@@ -66,7 +66,7 @@ export function Board({ tasks, statuses, projectKey, canEdit }: { tasks: Project
                         <span className="font-mono text-[11px] text-ink-2">{t.identifier}</span>
                         <PriorityMark value={t.priority} />
                       </div>
-                      <Link href={`/tasks/${t.identifier}`} className="text-[13px] font-medium leading-snug hover:text-brand">{t.title}</Link>
+                      <Link href={`/projects/${projectKey}?view=board&task=${t.identifier}`} scroll={false} className="text-[13px] font-medium leading-snug hover:text-brand">{t.title}</Link>
                       <div className="flex items-center justify-between gap-2">
                         <AvatarStack people={t.assignees} size={20} />
                         {t.due_date && <span className={cn("text-xs", overdue ? "font-medium text-danger" : "text-ink-2")}>{formatDue(t.due_date)}</span>}

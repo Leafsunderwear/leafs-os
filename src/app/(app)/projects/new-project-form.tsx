@@ -34,7 +34,7 @@ export function NewProjectForm({ departments, companyWide, open: initiallyOpen, 
         <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-2">
           Department
           <select name="department_id" defaultValue={departments[0]?.id ?? ""} className={inputClass}>
-            {companyWide && <option value="">None</option>}
+            {companyWide && <option value="">No department (company board)</option>}
             {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>

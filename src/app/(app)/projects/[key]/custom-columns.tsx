@@ -170,12 +170,14 @@ export function ColumnHeader({ col, canEdit, projectKey, run }: { col: BoardColu
 const money = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
 
 /** One custom cell, edited in place. */
-export function CustomCell({ col, value, people, canEdit, label, onSave }: {
+export function CustomCell({ col, value, people, canEdit, label, onSave, align = "center" }: {
   col: BoardColumn; value: CellValue | undefined; people: Person[]; canEdit: boolean; label: string; onSave: (v: CellValue) => void;
+  /** "start" in the task panel, where fields line up on the left. */
+  align?: "center" | "start";
 }) {
   const { open, setOpen, ref, pos } = usePopover();
   const v = value ?? null;
-  const base = "flex h-8 w-full items-center justify-center rounded px-1.5 text-xs";
+  const base = cn("flex h-8 w-full items-center rounded px-1.5", align === "start" ? "justify-start text-sm" : "justify-center text-xs");
 
   if (col.type === "checkbox") {
     return (
@@ -187,11 +189,11 @@ export function CustomCell({ col, value, people, canEdit, label, onSave }: {
 
   if (col.type === "select") {
     const opt = col.options.find((o) => o.id === v);
-    const shown = <span className={cn(base, "font-medium", opt ? "text-white" : "text-ink-2")} style={opt ? { background: opt.color } : undefined}>{opt?.label ?? "—"}</span>;
+    const shown = <span className={cn(base, "font-medium", align === "start" && "w-auto min-w-24 justify-center px-3 text-xs", opt ? "text-white" : "text-ink-2")} style={opt ? { background: opt.color } : undefined}>{opt?.label ?? "—"}</span>;
     if (!canEdit) return shown;
     return (
       <div ref={ref} className="relative">
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-label={label} aria-expanded={open} className="w-full">{shown}</button>
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-label={label} aria-expanded={open} className={align === "start" ? "" : "w-full"}>{shown}</button>
         {open && (
           <div style={pos} className="flex w-44 flex-col gap-1 rounded-lg border border-line bg-bg p-1.5 shadow-lg">
             {col.options.map((o) => (
@@ -232,16 +234,17 @@ export function CustomCell({ col, value, people, canEdit, label, onSave }: {
     return (
       <label className={cn(base, "relative cursor-pointer hover:bg-bg-muted", text ? "text-ink-body" : "text-ink-2")}>
         <span aria-hidden="true">{text || "—"}</span>
-        <input type="date" aria-label={label} value={typeof v === "string" ? v : ""} onChange={(e) => onSave(e.target.value || null)} className="absolute inset-0 cursor-pointer opacity-0" />
+        <input type="date" aria-label={label} value={typeof v === "string" ? v : ""} onChange={(e) => onSave(e.target.value || null)} onClick={(e) => { try { e.currentTarget.showPicker(); } catch {} }}
+        className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
     );
   }
 
   // text, number, money, link: click to type, Enter or leaving the cell saves.
-  return <TextLikeCell col={col} value={v} canEdit={canEdit} label={label} onSave={onSave} />;
+  return <TextLikeCell col={col} value={v} canEdit={canEdit} label={label} onSave={onSave} align={align} />;
 }
 
-function TextLikeCell({ col, value, canEdit, label, onSave }: { col: BoardColumn; value: CellValue; canEdit: boolean; label: string; onSave: (v: CellValue) => void }) {
+function TextLikeCell({ col, value, canEdit, label, onSave, align }: { col: BoardColumn; value: CellValue; canEdit: boolean; label: string; onSave: (v: CellValue) => void; align: "center" | "start" }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const numeric = col.type === "number" || col.type === "money";
@@ -268,11 +271,11 @@ function TextLikeCell({ col, value, canEdit, label, onSave }: { col: BoardColumn
   const content = col.type === "link" && display
     ? <a href={display} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} className="truncate text-brand underline underline-offset-2">{display.replace(/^https?:\/\/(www\.)?/, "")}</a>
     : <span className={cn("truncate", numeric && "tabular-nums", !display && "text-ink-2")}>{display || "—"}</span>;
-  if (!canEdit) return <span className="flex h-8 items-center justify-center px-1.5 text-xs">{content}</span>;
+  if (!canEdit) return <span className={cn("flex h-8 items-center px-1.5", align === "start" ? "justify-start text-sm" : "justify-center text-xs")}>{content}</span>;
   return (
     <div role="button" tabIndex={0} aria-label={label} onClick={() => { setDraft(value === null ? "" : String(value)); setEditing(true); }}
       onKeyDown={(e) => { if (e.key === "Enter") { setDraft(value === null ? "" : String(value)); setEditing(true); } }}
-      className={cn("flex h-8 w-full cursor-text items-center rounded px-1.5 text-xs hover:bg-bg-muted", numeric ? "justify-end" : "justify-center")}>
+      className={cn("flex h-8 w-full cursor-text items-center rounded px-1.5 hover:bg-bg-muted", align === "start" ? "justify-start text-sm" : numeric ? "justify-end text-xs" : "justify-center text-xs")}>
       {content}
     </div>
   );

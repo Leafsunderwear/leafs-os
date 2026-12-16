@@ -125,7 +125,9 @@ const TaskFields = z.object({
   title: z.string().trim().min(1).max(500).optional(),
   description: z.string().max(20000).optional(),
   due_date: dateOrEmpty.optional(),
+  start_date: dateOrEmpty.optional(),
   priority: z.coerce.number().int().min(0).max(4).optional(),
+  group_id: z.union([z.literal(""), uuid]).optional(),
 });
 
 export async function updateTask(taskId: string, identifier: string, projectKey: string | null, fields: z.input<typeof TaskFields>) {
@@ -136,10 +138,13 @@ export async function updateTask(taskId: string, identifier: string, projectKey:
   if (f.description !== undefined) patch.description = f.description || null;
   if (f.due_date !== undefined) patch.due_date = f.due_date || null;
   if (f.priority !== undefined) patch.priority = f.priority;
+  if (f.start_date !== undefined) patch.start_date = f.start_date || null;
+  if (f.group_id !== undefined) patch.group_id = f.group_id || null;
   const supabase = await createClient();
   const { error } = await supabase.from("tasks").update(patch).eq("id", uuid.parse(taskId));
   refresh(projectKey ?? undefined, identifier);
-  return { ok: !error };
+  if (error?.code === "23514") return { ok: false, message: "The start date must be on or before the due date." };
+  return { ok: !error, message: error ? "This task could not be changed." : "" };
 }
 
 export async function setAssignee(taskId: string, userId: string, assigned: boolean, identifier: string, projectKey: string | null) {
@@ -181,6 +186,8 @@ export async function addComment(_prev: FormState, form: FormData): Promise<Form
     await supabase.from("comment_mentions").insert(mentioned.map((user_id) => ({ comment_id: comment.id, user_id })));
   }
   revalidatePath(`/tasks/${identifier}`);
+  const key = z.string().optional().parse(form.get("project_key") ?? undefined);
+  if (key) revalidatePath(`/projects/${key}`);
   return { ok: true, message: "" };
 }
 
@@ -410,5 +417,95 @@ export async function setColumnValue(taskId: string, columnId: string, projectKe
     : await supabase.from("task_column_values").upsert({ task_id: taskId, column_id: columnId, value: v.data, updated_at: new Date().toISOString() });
   if (error) return fail("This cell could not be saved.");
   refresh(projectKey);
+  return { ok: true };
+}
+
+/* ---------- Task panel: links, files and web links ---------- */
+
+const LINK_TYPES = ["task", "creative", "goal", "wiki_page", "project"] as const;
+
+export interface LinkTarget { type: (typeof LINK_TYPES)[number]; id: string; title: string; sub: string }
+
+/** Things a task can be linked to, matching the search text (only what the user may see). */
+export async function searchLinkTargets(q: string): Promise<LinkTarget[]> {
+  if (isPreview) return [];
+  const text = z.string().trim().max(100).parse(q);
+  if (text.length < 2) return [];
+  const like = `%${text.replace(/[%_,()]/g, " ")}%`;
+  const supabase = await createClient();
+  const [tasks, creatives, goals, wiki, projects] = await Promise.all([
+    supabase.from("tasks").select("id, identifier, title").is("archived_at", null).or(`title.ilike.${like},identifier.ilike.${like}`).limit(8),
+    supabase.from("creatives").select("id, number, title").ilike("title", like).limit(6),
+    supabase.from("goals").select("id, title, level").is("archived_at", null).ilike("title", like).limit(5),
+    supabase.from("wiki_pages").select("id, title").is("archived_at", null).ilike("title", like).limit(5),
+    supabase.from("projects").select("id, key, name").is("archived_at", null).or(`name.ilike.${like},key.ilike.${like}`).limit(5),
+  ]);
+  return [
+    ...(tasks.data ?? []).map((r) => ({ type: "task" as const, id: r.id, title: r.title, sub: r.identifier })),
+    ...(creatives.data ?? []).map((r) => ({ type: "creative" as const, id: r.id, title: r.title, sub: `Creative CR-${r.number}` })),
+    ...(goals.data ?? []).map((r) => ({ type: "goal" as const, id: r.id, title: r.title, sub: `${r.level} goal` })),
+    ...(wiki.data ?? []).map((r) => ({ type: "wiki_page" as const, id: r.id, title: r.title, sub: "Wiki page" })),
+    ...(projects.data ?? []).map((r) => ({ type: "project" as const, id: r.id, title: r.name, sub: `Board ${r.key}` })),
+  ];
+}
+
+export async function addTaskLink(taskId: string, projectKey: string, identifier: string, target: { type: string; id: string }): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const t = z.object({ type: z.enum(LINK_TYPES), id: uuid }).parse(target);
+  if (t.type === "task" && t.id === taskId) return fail("A task can't be linked to itself.");
+  const session = await getSession();
+  const supabase = await createClient();
+  const { error } = await supabase.from("entity_links").insert({ from_type: "task", from_id: uuid.parse(taskId), to_type: t.type, to_id: t.id, created_by: session.profile.id });
+  if (error) return fail(error.code === "23505" ? "Already linked." : "You can't change this task.");
+  refresh(projectKey, identifier);
+  return { ok: true };
+}
+
+export async function removeTaskLink(linkId: string, projectKey: string, identifier: string): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("entity_links").delete().eq("id", uuid.parse(linkId));
+  if (error) return fail("The link could not be removed.");
+  refresh(projectKey, identifier);
+  return { ok: true };
+}
+
+const FileInput = z.object({
+  path: z.string().max(500), name: z.string().trim().min(1).max(300), mime: z.string().max(120).nullable(), size: z.number().int().nonnegative(),
+});
+
+/** Registers a file the browser already uploaded to 'task-files' under '<task id>/…'. */
+export async function addTaskFile(taskId: string, projectKey: string, identifier: string, file: z.input<typeof FileInput>): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const f = FileInput.parse(file);
+  if (!f.path.startsWith(`${uuid.parse(taskId)}/`)) return fail("That file does not belong to this task.");
+  const session = await getSession();
+  const supabase = await createClient();
+  const { error } = await supabase.from("task_attachments").insert({ task_id: taskId, kind: "file", name: f.name, storage_path: f.path, mime_type: f.mime, size_bytes: f.size, created_by: session.profile.id });
+  if (error) return fail("The file could not be added.");
+  refresh(projectKey, identifier);
+  return { ok: true };
+}
+
+export async function addTaskUrl(taskId: string, projectKey: string, identifier: string, input: { url: string; name: string }): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const u = z.object({ url: z.string().trim().url("Paste a full link, starting with https://").max(2000).refine((x) => /^https?:\/\//.test(x), "Use an http(s) link"), name: z.string().trim().max(300) }).safeParse(input);
+  if (!u.success) return fail(u.error.issues[0].message);
+  const session = await getSession();
+  const supabase = await createClient();
+  const name = u.data.name || new URL(u.data.url).hostname.replace(/^www\./, "");
+  const { error } = await supabase.from("task_attachments").insert({ task_id: uuid.parse(taskId), kind: "link", name, url: u.data.url, created_by: session.profile.id });
+  if (error) return fail("The link could not be added.");
+  refresh(projectKey, identifier);
+  return { ok: true };
+}
+
+export async function removeTaskAttachment(id: string, projectKey: string, identifier: string): Promise<BoardResult> {
+  if (isPreview) return fail("Preview mode: nothing is saved.");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("task_attachments").delete().eq("id", uuid.parse(id)).select("storage_path").maybeSingle();
+  if (error || !data) return fail("It could not be removed.");
+  if (data.storage_path) await supabase.storage.from("task-files").remove([data.storage_path]);
+  refresh(projectKey, identifier);
   return { ok: true };
 }

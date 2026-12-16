@@ -19,7 +19,8 @@ export class Access {
     return this.grants.some(
       (g) =>
         (g.permission === permission || g.permission === "*") &&
-        (g.departmentId === null || (departmentId != null && g.departmentId === departmentId)),
+        // A Super Admin ('*') holds every permission in every department, whatever department the role is linked to.
+        (g.permission === "*" || g.departmentId === null || (departmentId != null && g.departmentId === departmentId)),
     );
   }
 

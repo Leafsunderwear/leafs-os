@@ -523,4 +523,30 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     await as("eva", () => expectDenied(sql("insert into research_chats (title) values ('x')")));    // employee: no research.use
     expect(await as("mitch", () => sql("select * from research_messages"))).toHaveLength(1);
   });
+  it("a Super Admin linked to one department still has every right everywhere; task files and links follow the task", async () => {
+    // Nick's founder role is moved to Leadership, like the live account.
+    await db.query("update user_roles set department_id = $1 where user_id = $2", [ids.leadership, ids.nick]);
+    try {
+      expect(await as("nick", () => sql("insert into projects (key, name, department_id, visibility, created_by) values ('NCRE', 'x', $1, 'department', $2) returning id", [ids.creative, ids.nick]))).toHaveLength(1);
+      expect(await as("nick", () => sql("select app.has_permission('finance.write', $1) as ok", [ids.marketing]))).toEqual([{ ok: true }]);
+    } finally {
+      await db.query("update user_roles set department_id = null where user_id = $1", [ids.nick]);
+    }
+    // A department-scoped employee does not gain rights elsewhere.
+    await as("eva", () => expectDenied(sql("insert into projects (key, name, department_id, visibility, created_by) values ('EMKT', 'x', $1, 'department', $2)", [ids.marketing, ids.eva])));
+    // Attachments: editors of the board add files under the task's folder; others can't see them.
+    await asCommit("mitch", async () => {
+      await sql("insert into task_attachments (task_id, kind, name, storage_path) values ($1, 'file', 'brief.pdf', $2)", [ids.cre1, `${ids.cre1}/brief.pdf`]);
+      await sql("insert into storage.objects (bucket_id, name) values ('task-files', $1)", [`${ids.cre1}/brief.pdf`]);
+      await sql("insert into task_attachments (task_id, kind, name, url) values ($1, 'link', 'Frame.io', 'https://frame.io/x')", [ids.cre1]);
+      await sql("insert into entity_links (from_type, from_id, to_type, to_id, created_by) values ('task', $1, 'task', $2, $3)", [ids.cre1, ids.cre2, ids.mitch]);
+    });
+    expect(await as("eva", () => sql("select name from task_attachments order by name"))).toHaveLength(2);
+    expect(await as("eva", () => sql("select name from storage.objects where bucket_id = 'task-files'"))).toHaveLength(1);
+    expect(await as("sanne", () => sql("select name from task_attachments"))).toHaveLength(0);
+    expect(await as("sanne", () => sql("select name from storage.objects where bucket_id = 'task-files'"))).toHaveLength(0);
+    await as("mitch", () => expectDenied(sql("insert into task_attachments (task_id, kind, name, storage_path) values ($1, 'file', 'x', $2)", [ids.cre1, `${ids.mkt1}/x.pdf`])));
+    await as("sanne", () => expectDenied(sql("insert into storage.objects (bucket_id, name) values ('task-files', $1)", [`${ids.cre1}/x.pdf`])));
+    expect(await as("eva", () => sql("select to_id from entity_links where from_id = $1", [ids.cre1]))).toHaveLength(1);
+  });
 });
