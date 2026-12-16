@@ -205,6 +205,31 @@
   h2 { font-size: 17px; font-weight: 600; }
   .ws { height: calc(100dvh - 160px); min-height: 600px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); }
   .stage-inner img, .compare img { max-height: calc(100dvh - 330px); }
+  /* Ad form: numbered steps, mode cards, chips (feedback 16 Dec: clearer options) */
+  .step { border: 1px solid var(--grey-200); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--white); }
+  .step > *, .step .field, .step .input, .step .select, .step .textarea, .step .seg, .step .row { width: 100%; box-sizing: border-box; }
+  .step .chips, .step .start-cards { width: 100%; }
+  .step-head { display: flex; align-items: flex-start; gap: 10px; }
+  .step-head strong { font-size: 13.5px; }
+  .step-num { flex-shrink: 0; width: 22px; height: 22px; border-radius: 999px; background: var(--green); color: var(--on-brand, #fff); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .start-cards { display: grid; gap: 8px; }
+  .start-card { text-align: left; border: 1px solid var(--grey-200); background: var(--white); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; transition: border-color .15s, background .15s; }
+  .start-card strong { font-size: 13px; color: var(--black); }
+  .start-card span { font-size: 12px; color: var(--grey-600); }
+  .start-card:hover { border-color: var(--grey-400, #b9bdb8); }
+  .start-card.on { border-color: var(--green); background: var(--green-50); box-shadow: inset 0 0 0 1px var(--green); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--grey-200); background: var(--white); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer; color: var(--black); }
+  .chip.on { border-color: var(--green); background: var(--green-50); color: var(--green); font-weight: 600; }
+  .chip .swatch { width: 12px; height: 12px; border-radius: 999px; border: 1px solid rgba(0,0,0,.15); }
+  .chip .ratio { height: 14px; border: 1.5px solid currentColor; border-radius: 2px; opacity: .7; }
+  .layout-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .layout-opt { display: flex; align-items: center; gap: 8px; border: 1px solid var(--grey-200); background: var(--white); border-radius: 10px; padding: 6px 8px; cursor: pointer; font-size: 11.5px; color: var(--grey-600); text-align: left; line-height: 1.25; }
+  .layout-opt.on { border-color: var(--green); background: var(--green-50); color: var(--black); box-shadow: inset 0 0 0 1px var(--green); }
+  .layout-opt svg { flex-shrink: 0; color: var(--black); }
+  .ref-card { display: flex; gap: 12px; align-items: flex-start; }
+  .ref-card img { width: 96px; max-height: 150px; object-fit: contain; border-radius: 8px; border: 1px solid var(--grey-200); background: var(--grey-100); }
+  .link { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
 }
 
 /* The studio uses the full width next to the rail (the workspace has three panels). */

@@ -14,13 +14,14 @@ export async function uploadFile(file: File | Blob, kind: AssetKind, extra: Reco
   const path = `uploads/${crypto.randomUUID()}-${safe}`;
   const { error } = await createClient().storage.from("studio").upload(path, file, { contentType: file.type || undefined, upsert: false });
   if (error) throw new Error(`Upload failed: ${error.message}`);
-  const r = await fetch("/api/studio/studio/assets", {
+  const r = await fetch("/api/studio/assets", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path, name: fileName, type: file.type, kind, ...extra }),
   });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error || "Upload failed");
+  // A server error page is HTML, not JSON: show a readable message instead of a parse error.
+  const j = (await r.json().catch(() => ({ error: `The server could not process the upload (${r.status}). Try again.` }))) as Asset & { error?: string };
+  if (!r.ok || j.error) throw new Error(j.error || "Upload failed");
   return j as Asset;
 }
 

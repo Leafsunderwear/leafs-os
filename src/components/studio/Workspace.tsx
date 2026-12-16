@@ -636,7 +636,7 @@ export function Workspace({
               </div>
             )}
 
-            {(!simple || op.engine !== "deterministic") && (
+            {(!simple || op.engine !== "deterministic") && !isAd && (
             <div className="field">
               <span className="label">{isAd ? "Product in ad" : "Product"} <span className="muted">{isAd ? "" : "optional"}</span></span>
               {isAd && (
@@ -661,6 +661,7 @@ export function Workspace({
 
             {isAd && (
               <AdFields form={form} setForm={setForm} refAd={refAd} setRefAd={setRefAd} isRevision={isRevision} err={<><Err p="ad" /><Err p="text_overlay" /></>}
+                productPicker={<ProductPicker form={form} setForm={setForm} counts={productRefCount} err={<Err p="product_ids" />} />}
                 ideaMode={isRevision ? "manual" : ideaMode} setIdeaMode={setIdeaMode} idea={idea} setIdea={setIdea}
                 onSuggest={suggestIdeas} suggesting={conceptBusy} conceptErr={conceptErr} claudeOn={!!status?.claude}
                 onWrite={writeCopy} writing={writing} copyErr={copyErr} />
@@ -727,7 +728,7 @@ export function Workspace({
 
             {simple && (
               <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setShowMore((v) => !v)}>
-                {showMore ? "Fewer options ▴" : "More options ▾"}
+                {showMore ? "Fewer options ▴" : isAd ? "Logo, project name & export ▾" : "More options ▾"}
               </button>
             )}
 
@@ -935,8 +936,8 @@ export function Workspace({
               <div className="empty-stage">
                 {form.production_mode === "create_new" && !isRevision ? (
                   <>
-                    <h2 style={{ marginBottom: 8 }}>{isAd ? (ideaMode === "ai" ? (conceptBusy ? "Thinking of ideas…" : "Let AI suggest ideas") : "Build an ad") : "Create something new"}</h2>
-                    <p>{isAd ? (ideaMode === "ai" ? "Give a direction (or leave it empty) and click Suggest ideas. Concepts appear here — edit them, pick the best, then create." : "Select the product, add a reference ad (optional), write the headline and CTA. Every chosen format appears here.") : "Pick a creative type, describe it and add product reference photos. The result appears here."}</p>
+                    <h2 style={{ marginBottom: 8 }}>{isAd ? (ideaMode === "ai" ? (conceptBusy ? "Thinking of ideas…" : "Let AI suggest ideas") : form.ad.layout === "auto" ? "Recreate an ad" : "Build an ad") : "Create something new"}</h2>
+                    <p>{isAd ? (ideaMode === "ai" ? "Give a direction (or leave it empty) and click Suggest ideas. Concepts appear here — edit them, pick the best, then create." : (form.ad.layout === "auto" ? "Upload the ad you want to recreate, choose the product and (optionally) your copy, then create. Every chosen format appears here." : "Choose the product, layout and copy, then create. Every chosen format appears here.")) : "Pick a creative type, describe it and add product reference photos. The result appears here."}</p>
                   </>
                 ) : (
                   <>
@@ -1221,193 +1222,280 @@ function OutputDims({ form, setNested, showMethod, err }: { form: Form; setNeste
 }
 
 type Idea = { direction: string; style: "any" | "studio" | "lifestyle"; count: number };
-function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, setIdeaMode, idea, setIdea, onSuggest, suggesting, conceptErr, claudeOn, onWrite, writing, copyErr }: {
+/** Which products go in the ad, and how many. */
+function ProductPicker({ form, setForm, counts, err }: { form: Form; setForm: React.Dispatch<React.SetStateAction<Form>>; counts: Record<string, number>; err?: React.ReactNode }) {
+  const n = form.ad.product_count;
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="seg">
+        {[0, 1, 2, 3].map((k) => (
+          <button key={k} className={n === k ? "on" : ""} onClick={() => setForm((f) => ({ ...f, ad: { ...f.ad, product_count: k }, product_ids: k === 0 ? [] : f.product_ids.length ? f.product_ids : ["boxer_black"] }))}>
+            {k === 0 ? "None" : k}
+          </button>
+        ))}
+      </div>
+      {n > 0 && (
+        <div className="chips">
+          {PRODUCTS.map((p) => {
+            const on = form.product_ids.includes(p.id);
+            return (
+              <button key={p.id} type="button" className={`chip ${on ? "on" : ""}`}
+                onClick={() => setForm((f) => ({ ...f, product_ids: on ? f.product_ids.filter((x) => x !== p.id) : [...f.product_ids, p.id] }))}>
+                <span className="swatch" style={{ background: p.id.includes("green") ? "#005c28" : "#1a1a1a" }} />
+                {p.label.replace(/^LEAFS Boxer — /, "")}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {n > 0 && form.product_ids.some((id) => !counts[id]) && (
+        <p className="muted small">No product photos for {PRODUCTS.filter((p) => form.product_ids.includes(p.id) && !counts[p.id]).map((p) => p.label.replace(/^LEAFS Boxer — /, "")).join(" and ")} yet — the AI then works from the description only. <a href="/assets?s=products" className="link">Add photos in Assets</a></p>
+      )}
+      {err}
+    </div>
+  );
+}
+
+/** A numbered block of the ad form, so it is clear what to fill in and in which order. */
+function Step({ n, title, hint, children, aside }: { n: number; title: string; hint?: string; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <section className="step">
+      <header className="step-head">
+        <span className="step-num">{n}</span>
+        <span className="stack" style={{ gap: 1, flex: 1 }}><strong>{title}</strong>{hint && <span className="muted small">{hint}</span>}</span>
+        {aside}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+type StartMode = "recreate" | "scratch" | "ai";
+
+function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, setIdeaMode, idea, setIdea, onSuggest, suggesting, conceptErr, claudeOn, onWrite, writing, copyErr, productPicker }: {
   form: Form; setForm: React.Dispatch<React.SetStateAction<Form>>; refAd?: Asset; setRefAd: (a?: Asset) => void; isRevision: boolean; err?: React.ReactNode;
   ideaMode: "manual" | "ai"; setIdeaMode: (m: "manual" | "ai") => void; idea: Idea; setIdea: (i: Idea) => void;
   onSuggest: () => void; suggesting: boolean; conceptErr?: string; claudeOn: boolean;
   onWrite: (f: ("headline" | "proof_line" | "subline" | "cta")[]) => void; writing?: string; copyErr?: string;
+  productPicker: React.ReactNode;
 }) {
   const ad = form.ad;
   const setAd = (patch: Partial<Form["ad"]>) => setForm((f) => ({ ...f, ad: { ...f.ad, ...patch } }));
   const setText = (patch: Partial<Form["text_overlay"]>) => setForm((f) => ({ ...f, text_overlay: { ...f.text_overlay, ...patch } }));
   const t = form.text_overlay;
   const ai = ideaMode === "ai";
-  return (
-    <div className="stack">
-      {!isRevision && (
-        <div className="field">
-          <span className="label">How do you want to start?</span>
-          <div className="seg">
-            <button className={!ai ? "on" : ""} onClick={() => setIdeaMode("manual")}>I&apos;ll fill it in</button>
-            <button className={ai ? "on" : ""} onClick={() => setIdeaMode("ai")}>AI suggests ideas</button>
-          </div>
+  const mode: StartMode = ai ? "ai" : ad.layout === "auto" ? "recreate" : "scratch";
+  const setMode = (m: StartMode) => {
+    setIdeaMode(m === "ai" ? "ai" : "manual");
+    if (m === "recreate") setAd({ layout: "auto" });
+    if (m === "scratch" && ad.layout === "auto") setAd({ layout: "text_top_product_bottom" });
+  };
+  let n = 0;
+  const step = () => ++n;
+
+  const reference = (
+    refAd ? (
+      <div className="ref-card">
+        <img src={`/api/studio/assets/${refAd.id}?w=320`} alt="Reference ad" />
+        <div className="stack" style={{ gap: 6 }}>
+          <strong style={{ fontSize: 13 }}>Reference added</strong>
+          <span className="muted small">We copy the layout, structure and product arrangement — never their brand, claims, people or text.</span>
+          <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setRefAd(undefined)}>Replace</button>
         </div>
-      )}
-      {ai && (
-        <div className="stack">
-          {!claudeOn && <div className="alert alert-warn small">AI ideas need the Claude API key (AI Studio → Connections).</div>}
-          <div className="field">
-            <span className="label">Direction <span className="muted">optional</span></span>
-            <textarea className="textarea prominent" value={idea.direction} onChange={(e) => setIdea({ ...idea, direction: e.target.value })}
-              placeholder="e.g. Launch ad for the black boxer, for men who are annoyed by underwear riding up. Calm and premium." />
-          </div>
-          <div className="row">
-            <div className="field" style={{ flex: 2 }}>
-              <span className="label">Style</span>
-              <div className="seg">
-                {(["any", "studio", "lifestyle"] as const).map((st) => (
-                  <button key={st} className={idea.style === st ? "on" : ""} onClick={() => setIdea({ ...idea, style: st })}>{st === "any" ? "Mix" : st === "studio" ? "Studio" : "Lifestyle"}</button>
-                ))}
-              </div>
-            </div>
-            <div className="field" style={{ flex: 1 }}>
-              <span className="label">Ideas</span>
-              <select className="select" value={idea.count} onChange={(e) => setIdea({ ...idea, count: Number(e.target.value) })}>
-                {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </div>
-          </div>
-        </div>
-      )}
-      <div className="field">
-        <span className="label">Reference ad <span className="muted">{ad.layout === "auto" ? "required for Auto" : "optional"}</span></span>
-        {refAd ? (
-          <div className="row">
-            <div className="thumb sel"><img src={`/api/studio/assets/${refAd.id}?w=160`} alt="" /></div>
-            <div className="stack" style={{ gap: 4 }}>
-              <span className="muted small">Only the layout and product arrangement are used — never their brand, claims or text.</span>
-              <button className="btn btn-sm" onClick={() => setRefAd(undefined)}>Remove</button>
-            </div>
-          </div>
-        ) : (
-          <Uploader onUploaded={setRefAd} label="Upload an ad to recreate" hint="Screenshot of a competitor or inspiration ad" />
-        )}
       </div>
-      {ai ? (
-        <>
-          <details className="section">
-            <summary>Fix my own copy (optional)</summary>
-            <div className="stack">
-              <input className="input" placeholder="Headline (leave empty = AI writes it)" value={t.headline} onChange={(e) => setText({ headline: e.target.value })} />
-              <input className="input" placeholder="Small line (e.g. 30 dagen retour)" value={ad.proof_line} onChange={(e) => setAd({ proof_line: e.target.value })} />
-              <input className="input" placeholder="CTA (e.g. Shop nu)" value={t.cta} onChange={(e) => setText({ cta: e.target.value })} />
-            </div>
-          </details>
-          <div className="field">
-            <span className="label">Formats</span>
-            {AD_FORMATS.map((f) => (
-              <label key={f.id} className="check">
-                <input type="checkbox" checked={ad.formats.includes(f.id)} onChange={(e) => setAd({ formats: e.target.checked ? [...ad.formats, f.id] : ad.formats.filter((x) => x !== f.id) })} />
-                <span>{f.label}</span>
-              </label>
+    ) : (
+      <Uploader onUploaded={setRefAd} label="Drop the ad here or click to upload" hint="Screenshot or image of the ad · JPG, PNG, WebP, HEIC · max 50 MB" />
+    )
+  );
+
+  const formats = (
+    <div className="chips">
+      {AD_FORMATS.map((f) => {
+        const on = ad.formats.includes(f.id);
+        return (
+          <button key={f.id} type="button" className={`chip ${on ? "on" : ""}`} onClick={() => setAd({ formats: on ? ad.formats.filter((x) => x !== f.id) : [...ad.formats, f.id] })}>
+            <span className="ratio" style={{ aspectRatio: `${f.width} / ${f.height}` }} />{f.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      {!isRevision && (
+        <Step n={step()} title="How do you want to start?">
+          <div className="start-cards">
+            {([
+              ["recreate", "Recreate an ad", "Upload a competitor or inspiration ad — we rebuild it for LEAFS"],
+              ["scratch", "Build from scratch", "Choose the layout, style and copy yourself"],
+              ["ai", "AI suggests ideas", "Give a direction and pick from concepts"],
+            ] as const).map(([id, title, hint]) => (
+              <button key={id} type="button" className={`start-card ${mode === id ? "on" : ""}`} onClick={() => setMode(id)}>
+                <strong>{title}</strong><span>{hint}</span>
+              </button>
             ))}
           </div>
+        </Step>
+      )}
+
+      {mode === "recreate" && (
+        <Step n={step()} title="The ad to recreate" hint="From any brand or niche — only its structure is used.">
+          {reference}
+        </Step>
+      )}
+
+      <Step n={step()} title="Product in the ad" hint="How many boxers, and which colours.">{productPicker}</Step>
+
+      {ai ? (
+        <>
+          <Step n={step()} title="Direction" hint="Optional — leave empty and AI picks angles from the brand rules.">
+            {!claudeOn && <div className="alert alert-warn small">AI ideas need the Claude API key.</div>}
+            <textarea className="textarea prominent" value={idea.direction} onChange={(e) => setIdea({ ...idea, direction: e.target.value })}
+              placeholder="e.g. Launch ad for the black boxer, for men who are annoyed by underwear riding up. Calm and premium." />
+            <div className="row">
+              <div className="field" style={{ flex: 2 }}>
+                <span className="label">Style</span>
+                <div className="seg">
+                  {(["any", "studio", "lifestyle"] as const).map((st) => (
+                    <button key={st} className={idea.style === st ? "on" : ""} onClick={() => setIdea({ ...idea, style: st })}>{st === "any" ? "Mix" : st === "studio" ? "Studio" : "Lifestyle"}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="field" style={{ flex: 1 }}>
+                <span className="label">Ideas</span>
+                <select className="select" value={idea.count} onChange={(e) => setIdea({ ...idea, count: Number(e.target.value) })}>
+                  {[2, 3, 4, 5].map((k) => <option key={k} value={k}>{k}</option>)}
+                </select>
+              </div>
+            </div>
+            <details className="section">
+              <summary>Use a reference ad or my own copy</summary>
+              <div className="stack">
+                {reference}
+                <input className="input" placeholder="Headline (leave empty = AI writes it)" value={t.headline} onChange={(e) => setText({ headline: e.target.value })} />
+                <input className="input" placeholder="Small line (e.g. 30 dagen retour)" value={ad.proof_line} onChange={(e) => setAd({ proof_line: e.target.value })} />
+                <input className="input" placeholder="CTA (e.g. Shop nu)" value={t.cta} onChange={(e) => setText({ cta: e.target.value })} />
+              </div>
+            </details>
+          </Step>
+          <Step n={step()} title="Formats">{formats}</Step>
           {conceptErr && <div className="alert alert-fail small">{conceptErr}</div>}
           <button className="btn btn-primary btn-lg btn-block" disabled={suggesting || !claudeOn} onClick={onSuggest}>
             {suggesting ? "Thinking…" : "Suggest ideas"}
           </button>
-          <p className="muted small">Ideas only use the approved claims from the Brand rules tab. Coming up with ideas costs almost nothing — you only pay for images of the ideas you create.</p>
+          <p className="muted small">Ideas only use the approved claims from the brand rules. Ideas cost almost nothing — you only pay for images of the ideas you create.</p>
         </>
       ) : (
-      <>
-      <div className="field">
-        <span className="label">Style</span>
-        <div className="seg">
-          <button className={ad.style === "studio" ? "on" : ""} onClick={() => setAd({ style: "studio" })}>Studio (product on color)</button>
-          <button className={ad.style === "lifestyle" ? "on" : ""} onClick={() => setAd({ style: "lifestyle" })}>Lifestyle (photo)</button>
-        </div>
-      </div>
-      {ad.style === "lifestyle" && (
-        <div className="field">
-          <span className="label">Scene</span>
-          <textarea className="textarea" value={ad.scene} onChange={(e) => setAd({ scene: e.target.value })}
-            placeholder="e.g. A man walking through a sunny city park in the morning, white t-shirt, relaxed, calm sky at the top for text" />
-        </div>
-      )}
-      <div className="field">
-        <span className="label">Layout</span>
-        <select className="select" value={ad.layout} onChange={(e) => setAd({ layout: e.target.value as Form["ad"]["layout"] })}>
-          {AD_LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-        </select>
-      </div>
-      {ad.style !== "lifestyle" && <div className="field">
-        <span className="label">Background</span>
-        <div className="row" style={{ gap: 8 }}>
-          {([["leafs_green", "#005c28", "Leafs Green"], ["pure_white", "#ffffff", "White"], ["midnight_black", "#1a1a1a", "Black"]] as const).map(([id, hex, label]) => (
-            <button key={id} type="button" title={label} onClick={() => setAd({ background: id })}
-              style={{ flex: 1, height: 36, borderRadius: 8, background: hex, border: ad.background === id ? "2px solid var(--green)" : "1px solid var(--grey-200)", outline: ad.background === id ? "2px solid #fff" : "none", outlineOffset: -4, cursor: "pointer", color: id === "pure_white" ? "#1a1a1a" : "#fff", fontSize: 11, fontWeight: 600 }}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>}
-      {!(isRevision && ad.reuse_product) && ad.style !== "lifestyle" && ad.product_count > 0 && (
-        <div className="row">
-          <div className="field" style={{ flex: 1 }}>
-            <span className="label">Arrangement <span className="muted">optional</span></span>
-            <input className="input" value={ad.arrangement} placeholder="e.g. stacked and fanned, cropped right" onChange={(e) => setAd({ arrangement: e.target.value })} />
-          </div>
-        </div>
-      )}
-      <div className="row between" style={{ marginTop: 4 }}>
-        <span className="label" style={{ margin: 0 }}>Copy <span className="muted" style={{ marginLeft: 6 }}>all optional</span></span>
-        <button type="button" className="btn btn-sm" disabled={!claudeOn || !!writing} onClick={() => onWrite(["headline", "proof_line", "subline", "cta"])} title={claudeOn ? "" : "Needs the Claude API key"}>
-          {writing === "all" ? "Writing…" : "✨ Write all copy"}
-        </button>
-      </div>
-      {([
-        ["headline", "Headline", t.headline, (v: string) => setText({ headline: v }), "e.g. Het ondergoed dat je vergeet", 120],
-        ["proof_line", "Small line under headline", ad.proof_line, (v: string) => setAd({ proof_line: v }), "e.g. 30 dagen retour", 80],
-        ["subline", "Supporting text", t.subline, (v: string) => setText({ subline: v }), "", 200],
-        ["cta", "CTA", t.cta, (v: string) => setText({ cta: v }), "Shop nu", 40],
-      ] as const).map(([key, label, value, onChange, ph, max]) => (
-        <div key={key} className="field">
-          <span className="label">
-            {label}
-            <button type="button" className="link-btn" disabled={!claudeOn || !!writing} onClick={() => onWrite([key])}>
-              {writing === key ? "Writing…" : "✨ Write"}
-            </button>
-          </span>
-          <input className="input" value={value} maxLength={max} placeholder={ad.ai_copy && !value ? "Leave empty — AI writes it" : ph} onChange={(e) => onChange(e.target.value)} />
-        </div>
-      ))}
-      <label className="check">
-        <input type="checkbox" checked={ad.ai_copy} disabled={!claudeOn} onChange={(e) => setAd({ ai_copy: e.target.checked })} />
-        <span>AI writes empty fields when creating</span>
-      </label>
-      {!claudeOn && <p className="muted small">✨ AI copy needs the Claude API key (AI Studio → Connections).</p>}
-      {copyErr && <div className="alert alert-fail small">{copyErr}</div>}
-      <p className="muted small">Only use offers and claims that are true for LEAFS.</p>
-      <div className="field">
-        <span className="label">Formats</span>
-        {AD_FORMATS.map((f) => (
-          <label key={f.id} className="check">
-            <input type="checkbox" checked={ad.formats.includes(f.id)} onChange={(e) => setAd({ formats: e.target.checked ? [...ad.formats, f.id] : ad.formats.filter((x) => x !== f.id) })} />
-            <span>{f.label}</span>
-            <span className="muted small" style={{ marginLeft: "auto" }}>{f.width}×{f.height}</span>
-          </label>
-        ))}
-      </div>
-      <InstructionsToggle value={ad.instructions} onChange={(v) => setAd({ instructions: v })} />
-      </>
-      )}
-      {!ai && <details className="section">
-        <summary>Fine-tune</summary>
-        <div className="stack">
-          {([
-            ["product_scale", "Product size", 0.5, 2, 0.05, (v: number) => `${Math.round(v * 100)}%`],
-            ["text_scale", "Text size", 0.6, 1.5, 0.05, (v: number) => `${Math.round(v * 100)}%`],
-            ["product_offset_x", "Product left ↔ right", -0.4, 0.4, 0.02, (v: number) => `${Math.round(v * 100)}`],
-            ["product_offset_y", "Product up ↕ down", -0.4, 0.4, 0.02, (v: number) => `${Math.round(v * 100)}`],
-          ] as const).map(([k, label, min, max, stepv, fmt]) => (
-            <div key={k} className="stack" style={{ gap: 2 }}>
-              <div className="row between small"><span>{label}</span><span className="muted">{fmt(ad[k])}</span></div>
-              <input type="range" min={min} max={max} step={stepv} value={ad[k]} onChange={(e) => setAd({ [k]: Number(e.target.value) })} />
+        <>
+          <Step n={step()} title="Look" hint={mode === "recreate" ? "The layout follows the reference ad." : undefined}>
+            <div className="field">
+              <span className="label">Style <span className="muted">{ad.style === "studio" ? "product on a brand colour" : "a photo scene"}</span></span>
+              <div className="seg">
+                <button className={ad.style === "studio" ? "on" : ""} onClick={() => setAd({ style: "studio" })} title="Product on a brand colour">Studio</button>
+                <button className={ad.style === "lifestyle" ? "on" : ""} onClick={() => setAd({ style: "lifestyle" })} title="A photo scene with a person or setting">Lifestyle</button>
+              </div>
             </div>
-          ))}
-          <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAd({ product_scale: 1, text_scale: 1, product_offset_x: 0, product_offset_y: 0 })}>Reset</button>
-        </div>
-      </details>}
+            {ad.style === "lifestyle" && (
+              <div className="field">
+                <span className="label">Scene</span>
+                <textarea className="textarea" value={ad.scene} onChange={(e) => setAd({ scene: e.target.value })}
+                  placeholder="e.g. A man walking through a sunny city park in the morning, white t-shirt, relaxed, calm sky at the top for text" />
+              </div>
+            )}
+            {mode === "scratch" && (
+              <div className="field">
+                <span className="label">Layout</span>
+                <div className="layout-grid">
+                  {AD_LAYOUTS.filter((l) => l.id !== "auto").map((l) => (
+                    <button key={l.id} type="button" className={`layout-opt ${ad.layout === l.id ? "on" : ""}`} onClick={() => setAd({ layout: l.id })} title={l.label}>
+                      <LayoutGlyph id={l.id} />
+                      <span>{l.label.replace(" · ", " / ")}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {ad.style !== "lifestyle" && (
+              <div className="field">
+                <span className="label">Background</span>
+                <div className="row" style={{ gap: 8, width: "100%" }}>
+                  {([["leafs_green", "#005c28", "Leafs Green"], ["pure_white", "#ffffff", "White"], ["midnight_black", "#1a1a1a", "Black"]] as const).map(([id, hex, label]) => (
+                    <button key={id} type="button" title={label} onClick={() => setAd({ background: id })}
+                      style={{ flex: 1, height: 36, borderRadius: 8, background: hex, border: ad.background === id ? "2px solid var(--green)" : "1px solid var(--grey-200)", outline: ad.background === id ? "2px solid #fff" : "none", outlineOffset: -4, cursor: "pointer", color: id === "pure_white" ? "#1a1a1a" : "#fff", fontSize: 11, fontWeight: 600 }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Step>
+
+          <Step n={step()} title="Copy" hint="All optional. Leave a field empty and AI writes it."
+            aside={<button type="button" className="btn btn-sm" disabled={!claudeOn || !!writing} onClick={() => onWrite(["headline", "proof_line", "subline", "cta"])} title={claudeOn ? "" : "Needs the Claude API key"}>
+              {writing === "all" ? "Writing…" : "✨ Write all"}
+            </button>}>
+            {([
+              ["headline", "Headline", t.headline, (v: string) => setText({ headline: v }), "e.g. Het ondergoed dat je vergeet", 120],
+              ["proof_line", "Small line under headline", ad.proof_line, (v: string) => setAd({ proof_line: v }), "e.g. 30 dagen retour", 80],
+              ["subline", "Supporting text", t.subline, (v: string) => setText({ subline: v }), "", 200],
+              ["cta", "Button (CTA)", t.cta, (v: string) => setText({ cta: v }), "Shop nu", 40],
+            ] as const).map(([key, label, value, onChange, ph, max]) => (
+              <div key={key} className="field">
+                <span className="label">
+                  {label}
+                  <button type="button" className="link-btn" disabled={!claudeOn || !!writing} onClick={() => onWrite([key])}>
+                    {writing === key ? "Writing…" : "✨ Write"}
+                  </button>
+                </span>
+                <input className="input" value={value} maxLength={max} placeholder={ad.ai_copy && !value ? "Leave empty — AI writes it" : ph} onChange={(e) => onChange(e.target.value)} />
+              </div>
+            ))}
+            <label className="check">
+              <input type="checkbox" checked={ad.ai_copy} disabled={!claudeOn} onChange={(e) => setAd({ ai_copy: e.target.checked })} />
+              <span>AI fills empty fields when creating</span>
+            </label>
+            {copyErr && <div className="alert alert-fail small">{copyErr}</div>}
+          </Step>
+
+          <Step n={step()} title="Formats" hint="Every format you pick is made.">{formats}</Step>
+
+          <details className="section">
+            <summary>Layout, arrangement & fine-tune</summary>
+            <div className="stack">
+              {mode === "recreate" && (
+                <div className="field">
+                  <span className="label">Layout</span>
+                  <select className="select" value={ad.layout} onChange={(e) => setAd({ layout: e.target.value as Form["ad"]["layout"] })}>
+                    {AD_LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.id === "auto" ? "Follow the reference ad" : l.label}</option>)}
+                  </select>
+                </div>
+              )}
+              {!(isRevision && ad.reuse_product) && ad.style !== "lifestyle" && ad.product_count > 0 && (
+                <div className="field">
+                  <span className="label">Arrangement</span>
+                  <input className="input" value={ad.arrangement} placeholder="e.g. stacked and fanned, cropped right" onChange={(e) => setAd({ arrangement: e.target.value })} />
+                </div>
+              )}
+              <InstructionsToggle value={ad.instructions} onChange={(v) => setAd({ instructions: v })} />
+              <span className="label" style={{ marginTop: 6 }}>Fine-tune</span>
+              {([
+                ["product_scale", "Product size", 0.5, 2, 0.05, (v: number) => `${Math.round(v * 100)}%`],
+                ["text_scale", "Text size", 0.6, 1.5, 0.05, (v: number) => `${Math.round(v * 100)}%`],
+                ["product_offset_x", "Product left ↔ right", -0.4, 0.4, 0.02, (v: number) => `${Math.round(v * 100)}`],
+                ["product_offset_y", "Product up ↕ down", -0.4, 0.4, 0.02, (v: number) => `${Math.round(v * 100)}`],
+              ] as const).map(([k, label, min, max, stepv, fmt]) => (
+                <div key={k} className="stack" style={{ gap: 2 }}>
+                  <div className="row between small"><span>{label}</span><span className="muted">{fmt(ad[k])}</span></div>
+                  <input type="range" min={min} max={max} step={stepv} value={ad[k]} onChange={(e) => setAd({ [k]: Number(e.target.value) })} />
+                </div>
+              ))}
+              <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAd({ product_scale: 1, text_scale: 1, product_offset_x: 0, product_offset_y: 0 })}>Reset</button>
+            </div>
+          </details>
+          <p className="muted small">Only offers and claims that are true for LEAFS are used.</p>
+        </>
+      )}
       {isRevision && (
         <div className="field">
           <span className="label">Product image</span>
@@ -1420,6 +1508,21 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
       )}
       {err}
     </div>
+  );
+}
+
+/** Tiny picture of a layout: grey bars for text, a green block for the product. */
+function LayoutGlyph({ id }: { id: string }) {
+  const text = <><rect x="4" y="4" width="20" height="3" rx="1" fill="currentColor" opacity=".55" /><rect x="4" y="9" width="14" height="2" rx="1" fill="currentColor" opacity=".35" /></>;
+  const prod = (x: number, y: number, w: number, h: number) => <rect x={x} y={y} width={w} height={h} rx="2" fill="#005c28" opacity=".85" />;
+  return (
+    <svg viewBox="0 0 28 34" width="28" height="34" aria-hidden="true">
+      <rect x="0.5" y="0.5" width="27" height="33" rx="3" fill="none" stroke="currentColor" opacity=".25" />
+      {id === "text_top_product_bottom" && <>{text}{prod(6, 16, 16, 14)}</>}
+      {id === "text_top_product_center" && <>{text}{prod(8, 14, 12, 12)}</>}
+      {id === "product_top_text_bottom" && <>{prod(6, 4, 16, 14)}<g transform="translate(0,18)">{text}</g></>}
+      {id === "text_left_product_right" && <><rect x="3" y="12" width="10" height="3" rx="1" fill="currentColor" opacity=".55" /><rect x="3" y="17" width="8" height="2" rx="1" fill="currentColor" opacity=".35" />{prod(15, 9, 10, 16)}</>}
+    </svg>
   );
 }
 
