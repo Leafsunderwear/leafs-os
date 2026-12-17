@@ -2,8 +2,22 @@ import "server-only";
 import sharp from "sharp";
 import { CLAUDE_MODEL } from "./models";
 
+/** The Claude key without stray spaces, line breaks or quotes from pasting it into Vercel. */
+export function claudeKey(): string | undefined {
+  const k = process.env.ANTHROPIC_API_KEY?.trim().replace(/^["']|["']$/g, "").trim();
+  return k || undefined;
+}
+
+/** Plain-language message for a failed Claude call. */
+export async function claudeError(res: Response): Promise<Error> {
+  if (res.status === 401) return new Error("The Claude API key is not valid (401). Check ANTHROPIC_API_KEY in Vercel → Settings → Environment Variables (a current key from console.anthropic.com, no spaces or quotes), then redeploy.");
+  if (res.status === 402 || res.status === 403) return new Error(`The Claude API refused the request (${res.status}) — check billing/credits on console.anthropic.com.`);
+  if (res.status === 429) return new Error("The Claude API is busy or the rate limit was reached (429). Try again in a minute.");
+  return new Error(`Claude API error ${res.status}: ${(await res.text()).slice(0, 300)}`);
+}
+
 export function claudeConfigured() {
-  return !!process.env.ANTHROPIC_API_KEY;
+  return !!claudeKey();
 }
 
 export interface ClaudePlanResult {
@@ -26,7 +40,7 @@ export async function planWithClaude(args: {
   preservation: string;
   image?: Buffer;
 }): Promise<ClaudePlanResult> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = claudeKey();
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
 
   const content: unknown[] = [];
@@ -68,7 +82,7 @@ Return ONLY JSON:
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1200, messages: [{ role: "user", content }] }),
   });
-  if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw await claudeError(res);
   const data = (await res.json()) as { content: { type: string; text?: string }[] };
   const text = data.content.filter((c) => c.type === "text").map((c) => c.text).join("");
   const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
@@ -91,7 +105,7 @@ export interface AdLayoutAnalysis {
 
 /** Read the STRUCTURE of a reference ad (not its brand, claims or copy). */
 export async function analyzeReferenceAd(image: Buffer): Promise<AdLayoutAnalysis> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = claudeKey();
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
   const small = await sharp(image).resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
   const res = await fetch(`${process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"}/v1/messages`, {
@@ -120,7 +134,7 @@ Return ONLY JSON:
       ],
     }),
   });
-  if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw await claudeError(res);
   const data = (await res.json()) as { content: { type: string; text?: string }[] };
   const text = data.content.filter((c) => c.type === "text").map((c) => c.text).join("");
   const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Partial<AdLayoutAnalysis>;
@@ -147,7 +161,7 @@ export interface AdAdjustments {
 
 /** Turn free-text ad instructions / feedback (any language) into concrete layout controls. */
 export async function interpretAdInstructions(instructions: string, current: AdAdjustments & { headline: string }, currentImage?: Buffer): Promise<AdAdjustments> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = claudeKey();
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
   const content: unknown[] = [];
   if (currentImage) {
@@ -177,7 +191,7 @@ Return ONLY JSON with all keys: {"product_scale":..,"text_scale":..,"product_off
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 500, messages: [{ role: "user", content }] }),
   });
-  if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw await claudeError(res);
   const data = (await res.json()) as { content: { type: string; text?: string }[] };
   const text = data.content.filter((c) => c.type === "text").map((c) => c.text).join("");
   const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Partial<AdAdjustments>;
@@ -210,7 +224,7 @@ export interface ConceptRequest {
 
 /** AI Creative Director: propose ad concepts. Uses only approved claims; never copies a reference ad's copy or brand. */
 export async function generateConcepts(req: ConceptRequest, referenceAd?: Buffer, productPhoto?: Buffer) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = claudeKey();
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
   const content: unknown[] = [];
   if (productPhoto) {
@@ -250,7 +264,7 @@ Return ONLY a JSON array of objects with keys: angle (short, ${lang}), rationale
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 2500, messages: [{ role: "user", content }] }),
   });
-  if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw await claudeError(res);
   const data = (await res.json()) as { content: { type: string; text?: string }[] };
   const text = data.content.filter((c) => c.type === "text").map((c) => c.text).join("");
   const arr = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)) as Record<string, unknown>[];
@@ -290,7 +304,7 @@ export async function writeAdCopy(args: {
   scene?: string;
   referenceAd?: Buffer;
 }): Promise<AdCopy> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = claudeKey();
   if (!apiKey) throw new Error("AI copy needs the Claude API. ANTHROPIC_API_KEY is not set on the server (Vercel → Settings → Environment Variables).");
   const content: unknown[] = [];
   if (args.referenceAd) {
@@ -317,7 +331,7 @@ Return ONLY JSON: {"headline":"","proof_line":"","subline":"","cta":""} (unreque
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 400, messages: [{ role: "user", content }] }),
   });
-  if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw await claudeError(res);
   const data = (await res.json()) as { content: { type: string; text?: string }[] };
   const text = data.content.filter((c) => c.type === "text").map((c) => c.text).join("");
   const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Partial<AdCopy>;
@@ -332,7 +346,7 @@ Return ONLY JSON: {"headline":"","proof_line":"","subline":"","cta":""} (unreque
  * model can build a NEW LEAFS visual in that style — with our boxers instead of their product, and no brand or text.
  */
 export async function describeCreativeStyle(image: Buffer, productLine: string): Promise<string> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = claudeKey();
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
   const small = await sharp(image).resize({ width: 1024, height: 1024, fit: "inside" }).jpeg({ quality: 80 }).toBuffer();
   const res = await fetch(`${process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"}/v1/messages`, {
@@ -350,14 +364,14 @@ export async function describeCreativeStyle(image: Buffer, productLine: string):
       }],
     }),
   });
-  if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw await claudeError(res);
   const data = (await res.json()) as { content: { type: string; text?: string }[] };
   return data.content.filter((c) => c.type === "text").map((c) => c.text).join("").trim().slice(0, 800);
 }
 
 /** Which LEAFS boxer colours a product photo shows (used to file photos from Assets automatically). */
 export async function classifyBoxerPhoto(image: Buffer): Promise<("boxer_black" | "boxer_green")[]> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = claudeKey();
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
   const small = await sharp(image).resize({ width: 768, height: 768, fit: "inside" }).jpeg({ quality: 78 }).toBuffer();
   const res = await fetch(`${process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"}/v1/messages`, {
@@ -375,7 +389,7 @@ export async function classifyBoxerPhoto(image: Buffer): Promise<("boxer_black" 
       }],
     }),
   });
-  if (!res.ok) throw new Error(`Claude API error ${res.status}`);
+  if (!res.ok) throw await claudeError(res);
   const data = (await res.json()) as { content: { type: string; text?: string }[] };
   const text = data.content.map((c) => c.text ?? "").join("");
   const colors = (JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}").colors ?? []) as string[];
@@ -383,7 +397,7 @@ export async function classifyBoxerPhoto(image: Buffer): Promise<("boxer_black" 
 }
 
 export async function describeSceneFromReference(image: Buffer, productLine: string): Promise<string> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = claudeKey();
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
   const small = await sharp(image).resize({ width: 1024, height: 1024, fit: "inside" }).jpeg({ quality: 80 }).toBuffer();
   const res = await fetch(`${process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"}/v1/messages`, {
@@ -401,7 +415,7 @@ export async function describeSceneFromReference(image: Buffer, productLine: str
       }],
     }),
   });
-  if (!res.ok) throw new Error(`Claude API error ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw await claudeError(res);
   const data = (await res.json()) as { content: { type: string; text?: string }[] };
   return data.content.filter((c) => c.type === "text").map((c) => c.text).join("").trim().slice(0, 600);
 }

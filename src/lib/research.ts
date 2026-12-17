@@ -1,4 +1,5 @@
 import "server-only";
+import { claudeError, claudeKey } from "@/lib/studio/server/providers/claude";
 import { createClient as createSupabase, type SupabaseClient } from "@supabase/supabase-js";
 import { CLAUDE_MODEL } from "@/lib/studio/server/providers/models";
 
@@ -138,7 +139,7 @@ interface Msg { role: "user" | "assistant"; content: unknown }
 
 /** One assistant turn: Claude with the databank tools, up to 8 tool rounds. Returns the answer and its sources. */
 export async function askResearch(history: { role: "user" | "assistant"; content: string }[]): Promise<{ text: string; sources: Source[] }> {
-  const key = process.env.ANTHROPIC_API_KEY;
+  const key = claudeKey();
   if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
   const messages: Msg[] = history.slice(-16).map((m) => ({ role: m.role, content: m.content }));
   const sources: Source[] = [];
@@ -148,7 +149,7 @@ export async function askResearch(history: { role: "user" | "assistant"; content
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: process.env.RESEARCH_MODEL || CLAUDE_MODEL, max_tokens: 4000, system: SYSTEM, tools: TOOLS, messages }),
     });
-    if (!res.ok) throw new Error(`Claude API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    if (!res.ok) throw await claudeError(res);
     const out = (await res.json()) as { stop_reason: string; content: ({ type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: ToolInput })[] };
     messages.push({ role: "assistant", content: out.content });
     const calls = out.content.filter((b): b is { type: "tool_use"; id: string; name: string; input: ToolInput } => b.type === "tool_use");
