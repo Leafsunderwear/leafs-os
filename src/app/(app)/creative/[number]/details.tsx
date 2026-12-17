@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { updateCreativeField } from "../actions";
 import { Markdown } from "@/components/markdown";
 import { personName } from "@/components/people";
 import { buttonClass, cn, inputClass } from "@/components/ui/primitives";
-import { CHANNEL_LABEL, FORMAT_LABEL } from "@/lib/creative-meta";
+import { CHANNEL_LABEL, FORMAT_LABEL, PRODUCT_OPTIONS } from "@/lib/creative-meta";
 import type { Creative, Person } from "@/lib/types";
 
 const field = "flex flex-col gap-1 text-xs font-medium text-ink-2";
@@ -24,7 +24,7 @@ export function Details({ creative, people, canEdit, campaigns = [] }: { creativ
     if (r.ok) router.refresh();
   });
 
-  const text = (name: "product" | "angle" | "hook" | "live_url", lbl: string, placeholder: string) => (
+  const text = (name: "live_url", lbl: string, placeholder: string) => (
     <label className={field}>{lbl}
       <input defaultValue={creative[name] ?? ""} disabled={!canEdit} placeholder={placeholder}
         onBlur={(e) => { if ((e.target.value || null) !== creative[name]) save(name, e.target.value); }} className={control} />
@@ -39,8 +39,19 @@ export function Details({ creative, people, canEdit, campaigns = [] }: { creativ
     </label>
   );
 
+  const products = [...new Set([...PRODUCT_OPTIONS, ...(creative.product ? [creative.product] : [])])];
   return (
     <div className="flex flex-col gap-3" aria-busy={pending}>
+      <label className={field}>Name (code)
+        <input defaultValue={creative.title} disabled={!canEdit} maxLength={300}
+          onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== creative.title) save("title", v); }} className={cn(control, "font-mono")} />
+      </label>
+      <label className={field}>Product
+        <select defaultValue={creative.product ?? ""} disabled={!canEdit} onChange={(e) => save("product", e.target.value)} className={control}>
+          <option value="">—</option>
+          {products.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+      </label>
       <div className="grid grid-cols-2 gap-3">
         <label className={field}>Format
           <select defaultValue={creative.format} disabled={!canEdit} onChange={(e) => save("format", e.target.value)} className={control}>
@@ -66,9 +77,6 @@ export function Details({ creative, people, canEdit, campaigns = [] }: { creativ
           </select>
         </label>
       )}
-      {text("product", "Product", "Boxer — Forest green")}
-      {text("angle", "Angle", "Durability")}
-      {text("hook", "Hook", "“50 washes later”")}
       {text("live_url", "Live ad link", "https://…")}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>
@@ -79,6 +87,13 @@ export function Brief({ creative, canEdit }: { creative: Creative; canEdit: bool
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(creative.brief);
+  // "Write the brief" in the next-step bar links to #brief: open the editor straight away.
+  useEffect(() => {
+    const open = () => { if (canEdit && window.location.hash === "#brief") setEditing(true); };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, [canEdit]);
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
 

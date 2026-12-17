@@ -27,7 +27,7 @@ function refresh(number?: number) {
 }
 
 const createSchema = z.object({
-  title: z.string().trim().min(1, "Give the creative a working title").max(300),
+  title: z.string().trim().min(1, "Give the creative its name (code)").max(300),
   format,
   channel,
   stage: stage.default("idea"),
@@ -37,6 +37,7 @@ const createSchema = z.object({
   angle: optText(300),
   hook: optText(300),
   product: optText(200),
+  campaign_id: optUuid.optional(),
 });
 
 export async function createCreative(_prev: FormState, form: FormData): Promise<FormState> {
@@ -45,6 +46,9 @@ export async function createCreative(_prev: FormState, form: FormData): Promise<
   if (isPreview) return PREVIEW;
   const session = await getSession();
   const supabase = await createClient();
+  // Codes are names: two creatives with the same code would get mixed up.
+  const { data: same } = await supabase.from("creatives").select("number").ilike("title", parsed.data.title.replace(/[%_\\]/g, "\\$&")).neq("stage", "archived").limit(1).maybeSingle();
+  if (same) return { ok: false, message: `${parsed.data.title} already exists (CR-${same.number}). Use another code.` };
   const { data, error } = await supabase.from("creatives")
     .insert({ ...parsed.data, owner_id: session.profile.id, created_by: session.profile.id }).select("number").single();
   if (error || !data) return { ok: false, message: "You cannot create creatives for that department." };

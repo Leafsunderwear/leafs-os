@@ -6,7 +6,7 @@ import { Film, Image as ImageIcon, LayoutGrid, MessageSquare, Smartphone } from 
 import { setCreativeStage } from "./actions";
 import { personName } from "@/components/people";
 import { Avatar, cn, formatDue } from "@/components/ui/primitives";
-import { FORMAT_LABEL, STAGES, STAGE_DOT, creativeId } from "@/lib/creative-meta";
+import { FORMAT_LABEL, STAGES, STAGE_DOT, creativeId, nextStep } from "@/lib/creative-meta";
 import type { Creative } from "@/lib/types";
 
 const FORMAT_ICON = { video: Film, static: ImageIcon, ugc: Smartphone, carousel: LayoutGrid, other: MessageSquare };
@@ -59,7 +59,9 @@ export function CreativeBoard({ creatives }: { creatives: Creative[] }) {
                           <span className="font-mono text-[11px]">{creativeId(c.number)}</span>
                           <span className="flex items-center gap-1 text-[11px]"><Icon size={12} />{FORMAT_LABEL[c.format]}</span>
                         </div>
-                        <Link href={`/creative/${c.number}`} className="text-[13px] font-medium leading-snug hover:text-brand">{c.title}</Link>
+                        <Link href={`/creative/${c.number}`} className="font-mono text-[13px] font-medium leading-snug hover:text-brand">{c.title}</Link>
+                        {c.product && <span className="text-[11px] text-ink-2">{c.product}</span>}
+                        <span className={cn("text-[11px]", c.latest_review === "changes_requested" && !["approved", "live"].includes(c.stage) ? "text-warn-ink" : "text-ink-body")}>→ {nextStep(c).text}</span>
                         {c.stage === "review" && c.latest_review === "pending" && (
                           <span className="self-start rounded bg-[#f1e9f8] px-1.5 py-0.5 text-[11px] font-medium text-[#6b3a99] [[data-theme=dark]_&]:bg-[#2a1d36] [[data-theme=dark]_&]:text-[#c9a6ea]">v{c.version_count} to review</span>
                         )}

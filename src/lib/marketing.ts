@@ -24,10 +24,10 @@ export async function getCampaigns(): Promise<Campaign[]> {
 }
 
 /** Lightweight list for pickers (Creative Studio). Empty when the user cannot see Marketing. */
-export async function getCampaignOptions(): Promise<{ id: string; name: string }[]> {
-  if (isPreview) return DEMO.map((c) => ({ id: c.id, name: c.name }));
+export async function getCampaignOptions(): Promise<{ id: string; name: string; color: string }[]> {
+  if (isPreview) return DEMO.map((c) => ({ id: c.id, name: c.name, color: c.color }));
   const supabase = await createClient();
-  const { data } = await supabase.from("campaigns").select("id, name").neq("status", "cancelled").order("name");
+  const { data } = await supabase.from("campaigns").select("id, name, color").neq("status", "cancelled").order("name");
   return data ?? [];
 }
 

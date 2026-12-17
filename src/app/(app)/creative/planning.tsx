@@ -75,7 +75,7 @@ export function Planning({ creatives, week, nav, campaigns, canWrite }: {
       <Link key={c.id} href={`/creative/${c.number}`} draggable={canWrite}
         onDragStart={(e) => { e.dataTransfer.setData("text/plain", c.id); e.dataTransfer.effectAllowed = "move"; setDragging(c.id); }}
         onDragEnd={() => { setDragging(null); setOver(null); }}
-        title={`${creativeId(c.number)} · ${stage?.label} · ${CHANNEL_LABEL[c.channel]}${camp ? ` · ${camp.name}` : ""}${canWrite ? " · drag to reschedule" : ""}`}
+        title={`${c.title} · ${creativeId(c.number)}${c.product ? ` · ${c.product}` : ""} · ${stage?.label} · ${CHANNEL_LABEL[c.channel]}${camp ? ` · ${camp.name}` : ""}${canWrite ? " · drag to reschedule" : ""}`}
         className={cn(
           "group relative flex flex-col gap-1 overflow-hidden rounded-md border border-line bg-bg py-1.5 pl-2.5 pr-2 text-xs shadow-[0_1px_0_rgba(0,0,0,0.03)] transition hover:border-line-strong hover:shadow-sm",
           canWrite && "cursor-grab active:cursor-grabbing",
@@ -84,7 +84,7 @@ export function Planning({ creatives, week, nav, campaigns, canWrite }: {
         <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px]" style={{ background: camp?.color ?? "transparent" }} />
         <span className="flex items-start gap-1.5">
           <span className={cn("mt-1 h-1.5 w-1.5 shrink-0 rounded-full", STAGE_DOT[c.stage])} />
-          <span className={cn("font-medium leading-snug", compact ? "line-clamp-1" : "line-clamp-2")}>{c.title}</span>
+          <span className={cn("font-mono font-medium leading-snug", compact ? "line-clamp-1" : "line-clamp-2")}>{c.title}</span>
           {canWrite && <GripVertical size={12} className="ml-auto mt-0.5 shrink-0 text-ink-2/60 opacity-0 group-hover:opacity-100" aria-hidden="true" />}
         </span>
         <span className="flex items-center justify-between gap-1 text-[11px] text-ink-2">

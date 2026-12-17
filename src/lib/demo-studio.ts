@@ -52,23 +52,23 @@ export const demoWikiVersions: WikiVersion[] = [
 ];
 
 const cr = (number: number, title: string, stage: Creative["stage"], format: Creative["format"], assignee: string | null, due: number | null, versions: number, review: Creative["latest_review"], extra: Partial<Creative> = {}): Creative => ({
-  id: `c${number}`, number, title, stage, format, channel: "meta", product: "Boxer — Forest green", angle: null, hook: null, brief: "",
+  id: `c${number}`, number, title, stage, format, channel: "meta", product: "Boxer — Green", angle: null, hook: null, brief: "",
   department_id: "d-cre", project_id: null, owner_id: "u-mitch", assignee_id: assignee, owner: P("u-mitch"), assignee: assignee ? P(assignee) : null,
   due_date: due === null ? null : addDays(today, due), live_url: null, created_by: "u-mitch", created_at: ago(60 * 24 * 4), updated_at: ago(number * 37),
   version_count: versions, latest_review: review, ...extra,
 });
 
 export const demoCreatives: Creative[] = [
-  cr(14, "Waistband after 50 washes", "review", "video", "u-jordy", 1, 2, "pending", {
+  cr(14, "LF-0142", "review", "video", "u-jordy", 1, 2, "pending", {
     angle: "Durability", hook: "\"50 washes later — still flat\"",
     brief: "**Goal:** show the waistband does not roll after 50 washes.\n\n- 0–3s: hook on screen, hands stretching waistband\n- 3–12s: wash counter montage\n- 12–20s: close-up, logo, CTA *Try one pair*\n\nFormat 9:16, captions burned in, max 20s.",
   }),
-  cr(15, "Feels like nothing — static", "production", "static", "u-jordy", 3, 0, null, { angle: "Comfort", hook: "\"You'll forget you're wearing them\"", campaign_id: "cp-1" }),
-  cr(16, "Founder UGC: why we started", "brief", "ugc", null, 6, 0, null, { channel: "tiktok", campaign_id: "cp-1" }),
-  cr(17, "3 openers for the sweat test", "idea", "video", null, null, 0, null),
-  cr(12, "Belgium launch — free shipping", "approved", "static", "u-jordy", -1, 3, "approved"),
-  cr(9, "Green boxer restock teaser", "live", "video", "u-jordy", -6, 2, "approved", { live_url: "https://www.facebook.com/ads/library/" }),
-  cr(18, "Size guide carousel", "idea", "carousel", null, null, 0, null, { channel: "website" }),
+  cr(15, "LF-0143", "production", "static", "u-jordy", 3, 0, null, { angle: "Comfort", hook: "\"You'll forget you're wearing them\"", campaign_id: "cp-1" }),
+  cr(16, "LF-0144", "brief", "ugc", null, 6, 0, null, { channel: "tiktok", campaign_id: "cp-1" }),
+  cr(17, "LF-0145", "idea", "video", null, null, 0, null, { product: "Boxer — Black & Green" }),
+  cr(12, "LF-0139", "approved", "static", "u-jordy", -1, 3, "approved"),
+  cr(9, "LF-0131", "live", "video", "u-jordy", -6, 2, "approved", { live_url: "https://www.facebook.com/ads/library/" }),
+  cr(18, "LF-0146", "idea", "carousel", null, null, 0, null, { channel: "website" }),
 ];
 
 export const demoVersions: CreativeVersion[] = [
