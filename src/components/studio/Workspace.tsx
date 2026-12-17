@@ -210,10 +210,11 @@ export function Workspace({
         project_name: p.name,
         instructions: "",
         additional_instructions: "",
-        production_mode: last.production_mode,
+        // A revision edits the chosen image, so a created image is revised in edit mode.
+        production_mode: last.production_mode === "create_new" && last.editing_operation !== "ad_layout" ? "edit_existing" : last.production_mode,
         editing_operation: last.editing_operation === "generate_image" ? "custom_edit" : last.editing_operation,
         ad: { ...last.ad, reuse_product: false, instructions: "", product_mode: last.editing_operation === "ad_layout" ? "auto" : "new" },
-        creative_type: last.editing_operation === "generate_image" ? "photo.custom_photo_editing_request" : last.creative_type,
+        creative_type: last.editing_operation === "generate_image" || (last.production_mode === "create_new" && last.editing_operation !== "ad_layout") ? "photo.custom_photo_editing_request" : last.creative_type,
       } as Form));
       if (last.ad?.reference_ad_asset_id && p.assets[last.ad.reference_ad_asset_id]) setRefAd(p.assets[last.ad.reference_ad_asset_id]);
       const v = p.versions[p.versions.length - 1];
