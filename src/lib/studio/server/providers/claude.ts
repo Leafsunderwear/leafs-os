@@ -13,7 +13,9 @@ export async function claudeError(res: Response): Promise<Error> {
   if (res.status === 401) return new Error("The Claude API key is not valid (401). Check ANTHROPIC_API_KEY in Vercel → Settings → Environment Variables (a current key from console.anthropic.com, no spaces or quotes), then redeploy.");
   if (res.status === 402 || res.status === 403) return new Error(`The Claude API refused the request (${res.status}) — check billing/credits on console.anthropic.com.`);
   if (res.status === 429) return new Error("The Claude API is busy or the rate limit was reached (429). Try again in a minute.");
-  return new Error(`Claude API error ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const body = (await res.text()).slice(0, 300);
+  if (/credit balance/i.test(body)) return new Error("The Claude API credit balance is empty. Top up on console.anthropic.com → Billing, then try again.");
+  return new Error(`Claude API error ${res.status}: ${body}`);
 }
 
 export function claudeConfigured() {
