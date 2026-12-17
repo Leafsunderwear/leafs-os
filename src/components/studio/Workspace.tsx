@@ -1285,7 +1285,8 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
   const setText = (patch: Partial<Form["text_overlay"]>) => setForm((f) => ({ ...f, text_overlay: { ...f.text_overlay, ...patch } }));
   const t = form.text_overlay;
   const ai = ideaMode === "ai";
-  const mode: StartMode = ai ? "ai" : ad.layout === "auto" ? "recreate" : "scratch";
+  // A recreated ad stays "recreate" in revisions (older versions stored a concrete layout).
+  const mode: StartMode = ai ? "ai" : ad.layout === "auto" || ad.style === "creative" ? "recreate" : "scratch";
   const setMode = (m: StartMode) => {
     setIdeaMode(m === "ai" ? "ai" : "manual");
     if (m === "recreate") setAd({ layout: "auto", style: "creative" });
@@ -1304,7 +1305,7 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
         <img src={`/api/studio/assets/${refAd.id}?w=320`} alt="Reference ad" />
         <div className="stack" style={{ gap: 6 }}>
           <strong style={{ fontSize: 13 }}>Reference added</strong>
-          <span className="muted small">We copy the layout, structure and product arrangement — never their brand, claims, people or text.</span>
+          <span className="muted small">We keep its format and structure and translate everything else to LEAFS: our copy and pain points, our colours, our boxers. Never their brand or claims.</span>
           <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setRefAd(undefined)}>Replace</button>
         </div>
       </div>
@@ -1345,7 +1346,7 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
       )}
 
       {mode === "recreate" && (
-        <Step n={step()} title="The ad to recreate" hint="From any brand or niche — we take its style and layout, never its brand or text.">
+        <Step n={step()} title="The ad to recreate" hint="From any brand or niche — we keep its format and translate the rest to LEAFS.">
           {reference}
         </Step>
       )}
@@ -1393,9 +1394,9 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
         </>
       ) : (
         <>
-          <Step n={step()} title="Look" hint={mode === "recreate" ? "By default the AI copies the feel of the reference ad — no choices needed." : undefined}>
+          <Step n={step()} title="Look" hint={mode === "recreate" ? "By default the AI keeps the reference's format and makes it LEAFS — no choices needed." : undefined}>
             <div className="field">
-              <span className="label">Style <span className="muted">{ad.style === "creative" ? "scene, props and light taken from the reference, with our boxers" : ad.style === "studio" ? "product on a brand colour" : "a photo scene"}</span></span>
+              <span className="label">Style <span className="muted">{ad.style === "creative" ? "the reference's format in LEAFS colours, copy and boxers" : ad.style === "studio" ? "product on a brand colour" : "a photo scene"}</span></span>
               <div className="seg">
                 {mode === "recreate" && (
                   <button className={ad.style === "creative" ? "on" : ""} onClick={() => setAd({ style: "creative" })} title="The AI builds the whole image in the style of the reference ad">✨ Like reference</button>
@@ -1404,7 +1405,7 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
                 <button className={ad.style === "lifestyle" ? "on" : ""} onClick={() => setAd({ style: "lifestyle" })} title="A photo scene with a person or setting">Lifestyle</button>
               </div>
             </div>
-            {ad.style === "creative" && (
+            {ad.style === "creative" && !isRevision && (
               <div className="field">
                 <span className="label">Direction <span className="muted">optional</span></span>
                 <textarea className="textarea" value={ad.scene} onChange={(e) => setAd({ scene: e.target.value })}
@@ -1446,7 +1447,7 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
             )}
           </Step>
 
-          <Step n={step()} title="Copy" hint="All optional. Leave a field empty and AI writes it."
+          <Step n={step()} title="Copy" hint={ad.style === "creative" ? "All optional. Leave empty and the AI translates the reference text into LEAFS copy." : "All optional. Leave a field empty and AI writes it."}
             aside={<button type="button" className="btn btn-sm" disabled={!claudeOn || !!writing} onClick={() => onWrite(["headline", "proof_line", "subline", "cta"])} title={claudeOn ? "" : "Needs the Claude API key"}>
               {writing === "all" ? "Writing…" : "✨ Write all"}
             </button>}>

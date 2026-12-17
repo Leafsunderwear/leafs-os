@@ -131,7 +131,9 @@ export async function regionLuminance(buf: Buffer, left: number, top: number, wi
   const m = await meta(buf);
   const w = Math.max(1, Math.min(width, m.width - left));
   const h = Math.max(1, Math.min(height, m.height - top));
-  const { channels } = await sharp(buf).removeAlpha().extract({ left, top, width: w, height: h }).stats();
+  // stats() reads the input, not the pipeline: crop to a buffer first, otherwise the whole image is measured.
+  const crop = await sharp(buf).removeAlpha().extract({ left, top, width: w, height: h }).png().toBuffer();
+  const { channels } = await sharp(crop).stats();
   const lin = (c: number) => {
     const v = c / 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);

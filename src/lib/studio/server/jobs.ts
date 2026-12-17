@@ -11,7 +11,10 @@ import { mutate, newId, read, readAssetBuffer, saveAsset, filePath, brandSetting
 import { productPhotosFor, syncLibraryProductPhotos } from "./library-sync";
 import { composeAd, composeLifestyleAd, type ConcreteLayout } from "./ops/ad";
 import { analyzeReferenceAd, describeCreativeStyle, describeSceneFromReference, claudeConfigured, interpretAdInstructions, writeAdCopy, type AdAdjustments, type CopyField } from "./providers/claude";
-import { BRAND_RULES } from "../shared/brand";
+import { BRAND_RULES, PRODUCT_FACTS } from "../shared/brand";
+import { adaptReferenceAd, recreatePrompt, reviewRecreatedAd, type Adaptation } from "./providers/recreate-ai";
+import { fitToFormat, placeLogoInBox } from "./ops/recreate";
+import { painQuotes } from "@/lib/research";
 import { ruleAdjust } from "./ops/ad-rules";
 import { AD_FORMATS, PRODUCTS } from "../shared/catalog";
 import * as D from "./ops/deterministic";
@@ -430,6 +433,7 @@ const NO_PHOTOS = "No product photos found for the chosen colour(s). Upload a ph
 
 async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string) => Promise<void>, refIds: string[], referenceAd?: Buffer, photoFallback = false) {
   const job = read().jobs[jobId];
+  if (b.ad.style === "creative") return runRecreateAd(jobId, b, step, skip, refIds, referenceAd, photoFallback);
   const n = b.output.variation_count;
   const qa: QaCheck[] = [];
   if (photoFallback) qa.push({ id: "photos", label: "Product photos", kind: "creative", result: "warn", detail: "No photo in Assets is filed under the chosen colour, so other product photos were used as reference. Set the colour on the photo in Assets for an exact match." });
@@ -479,7 +483,7 @@ async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string)
 
   // Instructions / feedback → concrete controls.
   // Lifestyle and creative both make one full AI scene; text and logo are placed on top.
-  const creative = b.ad.style === "creative";
+  const creative = (b.ad.style as string) === "creative"; // handled by runRecreateAd; kept for old briefs
   const lifestyle = b.ad.style === "lifestyle" || creative;
   const visualsOf = (j: Job) => (lifestyle ? j.sceneIds : j.productCutoutIds);
   const prevJob = Object.values(read().jobs)
@@ -762,6 +766,213 @@ async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string)
       product_offset_x: adj.product_offset_x,
       product_offset_y: adj.product_offset_y,
     };
+    j.status = "succeeded";
+    j.finishedAt = new Date().toISOString();
+    const p = db.projects[j.projectId];
+    if (p) {
+      p.updatedAt = j.finishedAt;
+      if (p.approval === "approved") p.approval = "draft";
+    }
+  });
+}
+
+/**
+ * Recreate a reference ad ("Like reference"): translate it into a LEAFS ad, render the full ad (layout, our
+ * boxers, our copy, our palette), let Claude check it and fix once, then place the real logo and fit formats.
+ * Revisions reuse the earlier translation and edit the earlier render with the feedback.
+ */
+async function runRecreateAd(jobId: string, b: Brief, step: StepFn, skip: (d: string) => Promise<void>, refIds: string[], referenceAd?: Buffer, photoFallback = false) {
+  const job = read().jobs[jobId];
+  const n = b.output.variation_count;
+  const qa: QaCheck[] = [];
+  if (!claudeConfigured()) throw new Error("Recreating an ad needs the Claude API (ANTHROPIC_API_KEY) to read and translate the reference.");
+  if (photoFallback) qa.push({ id: "photos", label: "Product photos", kind: "creative", result: "warn", detail: "No photo in Assets is filed under the chosen colour, so other product photos were used as reference. Set the colour on the photo in Assets for an exact match." });
+
+  const count = b.ad.product_count;
+  const colors = b.product_ids.map((id) => PRODUCTS.find((p) => p.id === id)?.label.replace("LEAFS Boxer — ", "").toLowerCase()).filter((c): c is string => !!c);
+  const productLine = count > 0 ? `${count} LEAFS men's bamboo boxer brief${count > 1 ? "s" : ""}${colors.length ? ` in ${colors.join(" and ")}` : ""}` : "no product (typographic ad)";
+  const userCopy = { headline: b.text_overlay.headline, subline: b.text_overlay.subline, proof: b.ad.proof_line, cta: b.text_overlay.cta };
+  const feedback = b.ad.instructions.trim();
+  const prevJob = Object.values(read().jobs)
+    .filter((j) => j.projectId === job.projectId && j.id !== jobId && j.status === "succeeded" && j.adaptation && j.sceneIds?.length)
+    .sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
+  const revising = !!prevJob && !!feedback;
+
+  // 1. Translate the reference into a LEAFS ad.
+  let adaptation: Adaptation;
+  if (revising) {
+    adaptation = structuredClone(prevJob.adaptation as unknown as Adaptation);
+    // Copy typed in the form wins over the earlier translation.
+    const byRole: Record<string, string | undefined> = { headline: userCopy.headline, subline: userCopy.subline, cta: userCopy.cta };
+    for (const e of adaptation.elements) if (byRole[e.role]?.trim()) e.leafs = byRole[e.role]!.trim();
+    await skip("Earlier translation reused — your feedback is applied to the last version");
+  } else {
+    if (!referenceAd) throw new Error("Add the reference ad you want to recreate.");
+    adaptation = await step(async (pr) => {
+      const quotes = await painQuotes().catch(() => []);
+      pr(quotes.length ? `${quotes.length} customer quotes used` : "Product facts and brand rules");
+      const a = await adaptReferenceAd({
+        reference: referenceAd,
+        language: b.language === "en" ? "en" : "nl",
+        productLine,
+        productFacts: PRODUCT_FACTS.join("\n"),
+        brandRules: BRAND_RULES.filter((r) => r.group === "Voice & Tone" && r.status === "confirmed").map((r) => r.rule),
+        approvedClaims: brandSettings().approvedClaims,
+        customerQuotes: quotes,
+        userCopy,
+        direction: [b.ad.scene.trim(), feedback].filter(Boolean).join(" "),
+      });
+      pr(`${a.ad_type} · ${a.elements.length} text elements`);
+      return a;
+    });
+  }
+  qa.push({ id: "adaptation", label: "Translated to LEAFS", kind: "creative", result: "info", detail: `${adaptation.ad_type}: ${adaptation.idea}` });
+  qa.push({ id: "adapted_copy", label: "Copy (reference → LEAFS)", kind: "creative", result: "info", detail: adaptation.elements.map((e) => `${e.reference ? `“${e.reference}” → ` : ""}“${e.leafs}”`).join(" · ") || "No text" });
+  if (adaptation.palette.notes) qa.push({ id: "palette", label: "Colours", kind: "creative", result: "info", detail: adaptation.palette.notes });
+  if (adaptation.dropped.length) qa.push({ id: "dropped", label: "Not carried over", kind: "creative", result: "info", detail: adaptation.dropped.join(" · ") });
+
+  // 2. Render the full ad.
+  const formats = AD_FORMATS.filter((f) => b.ad.formats.includes(f.id));
+  const aspect = formats.some((f) => f.id === "4_5") ? "4:5" : formats[0]?.id === "9_16" ? "9:16" : formats[0]?.id === "1_1" ? "1:1" : adaptation.aspect;
+  const productRefIds = count > 0 ? refIds.filter((id) => read().assets[id]?.kind === "product_ref") : [];
+  if (count > 0 && productRefIds.length === 0) throw new Error(NO_PHOTOS);
+  const productImgs = await Promise.all(productRefIds.slice(0, 4).map(async (id) => toDataUri(await D.normalize(await readAssetBuffer(id)))));
+  const base = revising ? await readAssetBuffer(prevJob.sceneIds![0]) : referenceAd!;
+  const baseUri = toDataUri(await D.normalize(base));
+  const promptFor = (fix?: string) =>
+    revising
+      ? [
+          `Edit the FIRST image (our current LEAFS ad). Keep everything that is not mentioned exactly as it is — layout, text, colours, product.`,
+          `Change: ${feedback}`,
+          fix ? `Also correct: ${fix}` : "",
+          `Rules that must stay true: text only from this list, spelled exactly: ${adaptation.elements.map((e) => `"${e.leafs}"`).join(", ")}. Colours only ${adaptation.palette.background}, ${adaptation.palette.surface}, ${adaptation.palette.text_on_background}, ${adaptation.palette.text_on_surface}, ${adaptation.palette.accent}. Keep the logo spot empty. The boxers must keep matching the other reference images.`,
+        ].filter(Boolean).join("\n\n")
+      : recreatePrompt(adaptation, { productCount: count, colors, aspect, fix });
+  const prompt = promptFor();
+  await mutate((db) => {
+    const j = db.jobs[jobId];
+    if (j.plan) j.plan.prompt = prompt;
+  });
+  let renders = await step(async (pr) => {
+    const r = await aiEdit([baseUri, ...productImgs], prompt, n, { aspect, onProgress: pr });
+    if (r.fellBack) qa.push({ id: "fallback", label: "Model fallback", kind: "technical", result: "info", detail: `Nano Banana 3 could not make this; ${r.model} was used instead.` });
+    return r.images;
+  });
+
+  // 3. Art-director check, one corrective pass per variation that fails.
+  const reviews = await step(async (pr) => {
+    const out: Awaited<ReturnType<typeof reviewRecreatedAd>>[] = [];
+    for (let i = 0; i < renders.length; i++) {
+      pr(`Checking ${i + 1}/${renders.length}`);
+      let rv = await reviewRecreatedAd({ image: renders[i], reference: referenceAd ?? base, adaptation, productCount: count }).catch(() => null);
+      if (rv && !rv.pass && rv.fix_instructions) {
+        pr(`Fixing ${i + 1}: ${rv.issues[0]?.slice(0, 60) ?? ""}`);
+        try {
+          const fixed = await aiEdit([toDataUri(renders[i]), ...productImgs], `Edit the FIRST image. Keep everything else exactly as it is and only correct: ${rv.fix_instructions}\nAll text must stay exactly: ${adaptation.elements.map((e) => `"${e.leafs}"`).join(", ")}. Keep the logo spot empty.`, 1, { aspect });
+          const rv2 = await reviewRecreatedAd({ image: fixed.images[0], reference: referenceAd ?? base, adaptation, productCount: count }).catch(() => null);
+          if (!rv2 || rv2.score >= rv.score) {
+            renders[i] = fixed.images[0];
+            rv = rv2 ?? rv;
+          }
+        } catch {
+          /* keep the first render */
+        }
+      }
+      out.push(rv ?? { pass: true, score: 0, issues: ["Automatic check unavailable — check the ad yourself."], fix_instructions: "", logo_box: null, logo_on: "light" });
+    }
+    return out;
+  });
+  renders = [...renders];
+  reviews.forEach((rv, i) =>
+    qa.push({
+      id: `review_${i}`,
+      label: `Art-director check${renders.length > 1 ? ` ${i + 1}` : ""}`,
+      kind: "creative",
+      result: rv.pass ? "pass" : "warn",
+      detail: `${rv.score ? `${rv.score}/10. ` : ""}${rv.issues.length ? rv.issues.join(" · ") : "Text, colours and product match the brief."}`,
+    }),
+  );
+
+  const sceneIds: string[] = [];
+  for (const r of renders) {
+    const m = await D.meta(r);
+    sceneIds.push((await saveAsset(r, { kind: "intermediate", filename: "recreated-ad.png", mime: "image/png", width: m.width, height: m.height, projectId: job.projectId, productIds: b.product_ids, sourceAssetIds: productRefIds })).id);
+  }
+
+  // 4. Official logo + formats.
+  const logos = brandLogos();
+  const logoBufs: { on_light?: Buffer; on_dark?: Buffer } = {};
+  if (logos.on_light) logoBufs.on_light = await readAssetBuffer(logos.on_light.id);
+  if (logos.on_dark) logoBufs.on_dark = await readAssetBuffer(logos.on_dark.id);
+  let logoInfo: { placed: boolean; contrast?: number; variant?: string } = { placed: false };
+  const composed = await step(async () => {
+    const res: { buf: Buffer; format: (typeof formats)[number]; variation: number }[] = [];
+    for (let v = 0; v < renders.length; v++) {
+      const withLogo = await placeLogoInBox(renders[v], logoBufs, reviews[v]?.logo_box ?? null);
+      if (v === 0) logoInfo = withLogo;
+      for (const f of formats) res.push({ buf: await fitToFormat(withLogo.buffer, f.width, f.height), format: f, variation: v });
+    }
+    return res;
+  });
+  const encoded = await step(async () => Promise.all(composed.map((c) => D.encode(c.buf, b.output.format, b.output.quality))));
+
+  const checks = await step(async () => {
+    qa.push({ id: "formats", label: "Formats", kind: "technical", result: "pass", detail: `${formats.map((f) => `${f.width}×${f.height}`).join(", ")} — rendered at ${aspect}, other formats extended in the ad's own background colour (nothing cropped)` });
+    const maxKb = Math.max(...encoded.map((e) => e.length / 1024));
+    qa.push({ id: "size", label: "File size", kind: "technical", result: maxKb <= 30 * 1024 ? "pass" : "warn", detail: `Largest ${maxKb.toFixed(0)} KB` });
+    qa.push(
+      logoInfo.placed
+        ? { id: "logo", label: "Logo", kind: "technical", result: (logoInfo.contrast ?? 0) >= 3 ? "pass" : "warn", detail: `Official ${logoInfo.variant === "on_dark" ? "white" : "black"} logo file placed in the logo spot, contrast ${(logoInfo.contrast ?? 0).toFixed(1)}:1` }
+        : { id: "logo", label: "Logo", kind: "technical", result: "warn", detail: "No logo uploaded — add it on the Brand rules tab." },
+    );
+    const allCopy = adaptation.elements.map((e) => e.leafs).join(" ").toLowerCase();
+    const flags = COPY_RED_FLAGS.filter((f) => allCopy.includes(f));
+    qa.push({ id: "voice", label: "Brand voice (copy)", kind: "creative", result: flags.length ? "warn" : "pass", detail: flags.length ? `Possibly salesy/exaggerated: ${flags.join(", ")}` : "No exaggerated or salesy terms found" });
+    qa.push({ id: "review", label: "Creative review", kind: "creative", result: "info", detail: "AI-made text can still contain a wrong letter: read every word and check the boxers before using it. Feedback below edits this version." });
+    return qa;
+  });
+
+  const ext = b.output.format;
+  const mime = ext === "jpg" ? "image/jpeg" : `image/${ext}`;
+  const slug = b.project_name.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  const saved: Asset[] = [];
+  for (let i = 0; i < encoded.length; i++) {
+    const c = composed[i];
+    saved.push(
+      await saveAsset(encoded[i], {
+        kind: "output",
+        filename: `${slug}-v${job.versionNumber}-${c.format.id.replace("_", "x")}${renders.length > 1 ? `-${c.variation + 1}` : ""}.${ext}`,
+        mime,
+        width: c.format.width,
+        height: c.format.height,
+        projectId: job.projectId,
+        sourceAssetIds: [sceneIds[c.variation], ...(b.ad.reference_ad_asset_id ? [b.ad.reference_ad_asset_id] : [])].filter(Boolean) as string[],
+        productIds: b.product_ids,
+        tags: [c.format.id],
+      }),
+    );
+  }
+  const headline = adaptation.elements.find((e) => e.role === "headline")?.leafs ?? "";
+  await mutate((db) => {
+    const j = db.jobs[jobId];
+    const prev = Object.values(db.versions).filter((v) => v.projectId === j.projectId).sort((a, c) => c.number - a.number)[0];
+    const v: Version = {
+      id: newId(),
+      projectId: j.projectId,
+      number: j.versionNumber,
+      jobId,
+      parentVersionId: prev?.id,
+      instructions: feedback || headline,
+      outputAssetIds: saved.map((x) => x.id),
+      selectedAssetId: saved[0]?.id,
+      createdAt: new Date().toISOString(),
+    };
+    db.versions[v.id] = v;
+    j.qa = checks;
+    j.outputAssetIds = v.outputAssetIds;
+    j.sceneIds = sceneIds;
+    j.adaptation = adaptation as unknown as Record<string, unknown>;
+    j.brief.ad = { ...j.brief.ad, instructions: "" };
     j.status = "succeeded";
     j.finishedAt = new Date().toISOString();
     const p = db.projects[j.projectId];

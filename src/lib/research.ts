@@ -96,6 +96,21 @@ You answer questions and create ad concepts using ONLY what the databank tools r
 
 type ToolInput = Record<string, unknown>;
 
+/**
+ * Real customer phrases about common underwear pain points, for ad copy (AI Studio → Recreate).
+ * Low-rated reviews of other brands = the problems LEAFS solves. Empty when the databank is not connected.
+ */
+export async function painQuotes(perTopic = 3): Promise<string[]> {
+  if (!databankConfigured()) return [];
+  const topics = ["schuren", "kruipt omhoog", "tailleband", "zweet", "chafing", "ride up"];
+  const out: string[] = [];
+  await Promise.all(topics.map(async (q) => {
+    const { data } = await databank().rpc("zoek_klanttaal", { q, p_merk: null, p_bron: null, p_min_rating: null, p_max_rating: 3, max_rows: perTopic });
+    for (const r of (data ?? []) as { tekst: string }[]) out.push(`[${q}] ${r.tekst.replace(/\s+/g, " ").slice(0, 220)}`);
+  }));
+  return out.slice(0, 18);
+}
+
 async function runTool(name: string, input: ToolInput, sources: Source[]): Promise<unknown> {
   const db = databank();
   const lim = (v: unknown, max: number, def: number) => Math.min(max, Math.max(1, Number(v) || def));

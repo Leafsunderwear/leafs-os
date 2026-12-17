@@ -11,6 +11,15 @@ import { claudeConfigured, planWithClaude } from "./providers/claude";
 export function toolSteps(b: Brief): ProductionPlan["steps"] {
   const s: ProductionPlan["steps"] = [];
   const op = b.editing_operation;
+  if (op === "ad_layout" && b.ad.style === "creative") {
+    s.push({ tool: "claude.adapt_reference", purpose: "Translate the reference into a LEAFS ad: copy, colours, product", engine: "claude" });
+    s.push({ tool: FAL_MODELS.edit.id, purpose: "Render the full ad with the LEAFS boxers", engine: "ai" });
+    s.push({ tool: "claude.review_ad", purpose: "Art-director check: text, colours, product — fix once if needed", engine: "claude" });
+    s.push({ tool: "compose.logo_formats", purpose: `Place the official logo, ${b.ad.formats.length} format(s)`, engine: "deterministic" });
+    s.push({ tool: `encode.${b.output.format}`, purpose: `Export ${b.output.format.toUpperCase()} (${b.output.quality})`, engine: "deterministic" });
+    s.push({ tool: "qa.checks", purpose: "Quality checks", engine: "deterministic" });
+    return s;
+  }
   if (op === "ad_layout") {
     if (b.ad.layout === "auto" && b.ad.reference_ad_asset_id)
       s.push({ tool: "claude.analyze_reference_ad", purpose: "Read the layout of the reference ad", engine: "claude" });

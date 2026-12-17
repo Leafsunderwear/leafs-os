@@ -77,3 +77,16 @@ export const COPY_RED_FLAGS = [
   "limited time only", "act now", "buy now!!", "insane", "crazy", "unbelievable", "nummer 1", "number 1",
   "beste ooit", "ongelooflijk", "revolutionair", "gegarandeerd", "wereldwijd de beste",
 ];
+
+/** Product facts the AI may use in copy (from Operations → Customer Success → Product Knowledge). Nothing else may be claimed. */
+export const PRODUCT_FACTS = [
+  "LEAFS Bamboe Boxer Brief: men's boxer brief for all-day comfort (work, sport, travel, long days sitting or moving). One model, slightly shorter cut.",
+  "Material: 95% bamboo viscose, 5% elastane. Soft, smooth, breathable, moisture-wicking (stays dry and fresh). Never say '100% bamboo'.",
+  "Doesn't ride up (kruipt niet omhoog): close-fitting legs that stay in place, no pulling them down all day.",
+  "Anti-chafe panels (anti-schuurpanelen): a separate smooth panel between the legs along the inner thighs, reduces friction between the thighs.",
+  "Waistband that doesn't curl (tailleband krult niet om): soft, flat, stays flat even after 50+ washes (tested).",
+  "Comfortable pouch: double layer at the front, support without squeezing (not a lead message).",
+  "Colours black and green, sizes S–XL. Each pair individually sealed. Wash at 30°C.",
+  "Packs: 1 (Probeer LEAFS, zonder risico), 3 (+ wash bag), 7 (+ wash bag, free shipping), 15 (+ wash bag, bamboo socks, surprise gift, free shipping).",
+  "No medical claims: not anti-bacterial, not hypoallergenic, does not treat or prevent eczema, rashes or irritation.",
+];

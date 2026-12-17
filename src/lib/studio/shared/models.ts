@@ -64,6 +64,8 @@ export interface Job {
   productCutoutIds?: string[];
   /** Ad jobs (lifestyle): full scene images, reusable by revisions. */
   sceneIds?: string[];
+  /** Recreated ads: the reference → LEAFS translation (copy, palette, layout), reused by revisions. */
+  adaptation?: Record<string, unknown>;
   error?: string;
   createdAt: string;
   finishedAt?: string;
