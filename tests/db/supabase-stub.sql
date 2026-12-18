@@ -17,6 +17,12 @@ create or replace function auth.uid() returns uuid language sql stable as $$
 $$;
 grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
+-- The JWT as Supabase exposes it. Tests default to aal2 (two-step done); single tests set aal1.
+create or replace function auth.jwt() returns jsonb language sql stable as $$
+  select jsonb_build_object('sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+                            'aal', coalesce(nullif(current_setting('request.jwt.claim.aal', true), ''), 'aal2'));
+$$;
+grant execute on function auth.jwt() to anon, authenticated;
 
 -- Supabase's default privileges on public
 grant usage on schema public to anon, authenticated, service_role;

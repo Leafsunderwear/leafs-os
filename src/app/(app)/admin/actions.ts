@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isPreview, siteUrl } from "@/lib/env";
-import { requirePermission } from "@/lib/session";
+import { getSession, requirePermission } from "@/lib/session";
+import { ALL_PERMISSION_KEYS } from "@/lib/permission-catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -42,7 +43,9 @@ export async function inviteUser(_prev: AdminState, form: FormData): Promise<Adm
     invited_by: session.profile.id,
   });
   if (error) {
-    return { ok: false, message: error.code === "23505" ? "There is already an open invitation for this address." : "The invitation could not be saved." };
+    if (error.code === "23505") return { ok: false, message: "There is already an open invitation for this address — use “Send again”." };
+    if (error.code === "42501") return { ok: false, message: session.aal2 ? "Limit reached: at most 20 invitations per hour." : "Sign in with your second step first." };
+    return { ok: false, message: "The invitation could not be saved." };
   }
 
   const { error: mailError } = await createAdminClient().auth.admin.inviteUserByEmail(parsed.data.email, {
@@ -109,4 +112,47 @@ export async function setDepartment(form: FormData) {
   const supabase = await createClient();
   await supabase.from("profiles").update({ department_id: parsed.department_id || null }).eq("id", parsed.user_id);
   revalidatePath("/admin/users");
+}
+
+const TogglePermission = z.object({ role_id: uuid, permission_key: z.enum(ALL_PERMISSION_KEYS as [string, ...string[]]), on: z.boolean() });
+
+/** Super Admin only (and two-step signed in — the database checks both). Every change lands in the audit log. */
+export async function setRolePermission(input: { role_id: string; permission_key: string; on: boolean }): Promise<AdminState> {
+  const parsed = TogglePermission.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Unknown permission." };
+  if (isPreview) return PREVIEW;
+  const session = await getSession();
+  if (!session.access.isSuperAdmin) return { ok: false, message: "Only a Super Admin can change what a role may do." };
+  const supabase = await createClient();
+  const { data: role } = await supabase.from("roles").select("key").eq("id", parsed.data.role_id).single();
+  if (role?.key === "founder") return { ok: false, message: "The Founder role always has every permission." };
+  const { error } = parsed.data.on
+    ? await supabase.from("role_permissions").upsert({ role_id: parsed.data.role_id, permission_key: parsed.data.permission_key }, { ignoreDuplicates: true })
+    : await supabase.from("role_permissions").delete().eq("role_id", parsed.data.role_id).eq("permission_key", parsed.data.permission_key);
+  if (error) return { ok: false, message: session.aal2 ? "The change was refused." : "Sign in with your second step first." };
+  revalidatePath("/admin/roles");
+  revalidatePath("/admin/access");
+  return { ok: true, message: "Saved." };
+}
+
+/** Send the invitation email again (link expired, landed in spam…). Counts towards the hourly limit. */
+export async function resendInvitation(id: string): Promise<AdminState> {
+  if (isPreview) return PREVIEW;
+  await requirePermission("admin.users.manage");
+  const supabase = await createClient();
+  const { data: inv } = await supabase.from("invitations").select("id, email, send_count, last_sent_at").eq("id", uuid.parse(id)).eq("status", "pending").single();
+  if (!inv) return { ok: false, message: "This invitation is no longer open." };
+  if (Date.now() - new Date(inv.last_sent_at).getTime() < 60_000) return { ok: false, message: "Just sent — wait a minute before sending again." };
+  const { error } = await supabase.from("invitations")
+    .update({ last_sent_at: new Date().toISOString(), send_count: inv.send_count + 1, expires_at: new Date(Date.now() + 14 * 864e5).toISOString() })
+    .eq("id", inv.id);
+  if (error) return { ok: false, message: "Could not update the invitation." };
+  const { error: mailError } = await createAdminClient().auth.admin.inviteUserByEmail(inv.email, { redirectTo: `${siteUrl}/auth/callback?next=/home` });
+  if (mailError) {
+    return { ok: false, message: mailError.message.includes("already been registered")
+      ? `${inv.email} already has an account: they can sign in on the login page with their email (magic link) or Google.`
+      : `The email failed: ${mailError.message}` };
+  }
+  revalidatePath("/admin/users");
+  return { ok: true, message: `Sent again to ${inv.email}.` };
 }

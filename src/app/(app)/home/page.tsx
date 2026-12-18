@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { Activity, BarChart3, CalendarDays, CheckSquare, FolderKanban, Inbox, Target, Users } from "lucide-react";
+import { Activity, BarChart3, BookOpen, CalendarDays, CheckSquare, Clock3, Film, FolderKanban, Inbox, Package, Target, Users } from "lucide-react";
 import { getOnboardings } from "@/lib/operations";
 import type { Metadata } from "next";
 import { GoalStatusBadge, ProgressBar, goalRange } from "@/components/goal-bits";
 import { personName } from "@/components/people";
 import { TaskList } from "@/components/task-list";
-import { Avatar, buttonClass, cn, relativeTime } from "@/components/ui/primitives";
+import { Avatar, buttonClass, cn, formatDue, relativeTime } from "@/components/ui/primitives";
+import { nextStep } from "@/lib/creative-meta";
+import { hubDepartments, hubDocs } from "@/lib/departments";
+import type { Creative } from "@/lib/types";
 import { KIND_STYLE } from "@/lib/calendar-style";
 import { bucketTasks, getMyOpenTasks, getNotifications, getRecentActivity } from "@/lib/data";
 import { getEvents, getGoals, getWorkload, goalProgress } from "@/lib/modules";
@@ -40,16 +43,23 @@ export default async function HomePage() {
   const seesWorkload = access.canAny(["projects.read_all", "goals.write"]);
 
   const seesCreative = access.canAny(["creative.approve"]);
-  const myOnboarding = (await getOnboardings()).find((o) => o.person_id === session.profile.id && !o.completed_at);
-  const [tasks, notifications, activity, events, goals, projects, workload, creatives] = await Promise.all([
-    getMyOpenTasks(session), getNotifications(5), getRecentActivity(6),
+  // Role homes: a video editor works on their own creatives; Customer Success on tickets, SOPs and stock.
+  const isEditor = !access.isSuperAdmin && access.canAnywhere("creative.read_assigned") && !access.canAnywhere("creative.read");
+  const isCs = !access.isSuperAdmin && access.canAnywhere("cs.read") && !access.canAnywhere("commandcenter.read");
+  // Everything in parallel: one round trip instead of four in a row.
+  const [tasks, notifications, activity, events, goals, projects, workload, creatives, onboardings, departments] = await Promise.all([
+    getMyOpenTasks(session), getNotifications(isEditor || isCs ? 6 : 5), getRecentActivity(6),
     getEvents(dayStart, weekEnd),
     seesCompany ? getGoals() : Promise.resolve([]),
     getProjects(),
     seesWorkload ? getWorkload() : Promise.resolve([]),
-    seesCreative ? getCreatives() : Promise.resolve([]),
+    seesCreative || isEditor ? getCreatives() : Promise.resolve([]),
+    getOnboardings(),
+    getDepartments(),
   ]);
-  const toReview = creatives.filter((c) => c.stage === "review" && c.latest_review === "pending");
+  const myOnboarding = onboardings.find((o) => o.person_id === session.profile.id && !o.completed_at);
+  const csDocs = isCs ? (await hubDocs("customer-success", hubDepartments("customer-success", departments).map((d) => d.id))).docs : [];
+  const toReview = seesCreative ? creatives.filter((c) => c.stage === "review" && c.latest_review === "pending") : [];
 
   const b = bucketTasks(tasks);
   const focus = [...b.overdue, ...b.today];
@@ -61,7 +71,11 @@ export default async function HomePage() {
   const topGoals = goals.filter((g) => !g.parent_id && (g.level === "company" || g.owner_id === profile.id)).slice(0, 4);
   const myProjects = projects.filter((p) => p.open > 0).slice(0, 5);
   const maxLoad = Math.max(1, ...workload.map((w) => w.open));
-  const headline = await getHeadline(sourceVisibility(access, await getDepartments()));
+  const headline = isEditor || isCs ? [] : await getHeadline(sourceVisibility(access, departments));
+  const mine = isEditor ? creatives.filter((c) => !["archived"].includes(c.stage)) : [];
+  const myWork = mine.filter((c) => ["idea", "brief", "production"].includes(c.stage) || c.latest_review === "changes_requested").sort((a, c) => (a.due_date ?? "9999").localeCompare(c.due_date ?? "9999"));
+  const waiting = mine.filter((c) => c.stage === "review" && c.latest_review !== "changes_requested");
+  const done = mine.filter((c) => ["approved", "live"].includes(c.stage)).slice(0, 4);
 
   const summary = [
     `You have ${plural(b.today.length, "task")} due today`,
@@ -69,6 +83,7 @@ export default async function HomePage() {
     b.overdue.length ? plural(b.overdue.length, "overdue task") : null,
     unread.length ? plural(unread.length, "unread notification") : null,
     toReview.length ? plural(toReview.length, "creative") + " waiting for your review" : null,
+    myWork.length ? plural(myWork.length, "creative") + " to work on" : null,
   ].filter(Boolean) as string[];
 
   return (
@@ -148,6 +163,51 @@ export default async function HomePage() {
         </div>
       </Band>
 
+      {isEditor && (
+        <Band title="My creatives" note="What you are making, what is waiting for review and what was approved." href="/creative" link="All my creatives">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <Panel icon={<Film size={16} />} title="To work on" badge={myWork.length ? String(myWork.length) : undefined}>
+              {myWork.length === 0 && <Empty>Nothing waiting for you.</Empty>}
+              <CreativeRows items={myWork} today={today} />
+            </Panel>
+            <Panel icon={<Clock3 size={16} />} title="Waiting for review">
+              {waiting.length === 0 && <Empty>Nothing in review.</Empty>}
+              <CreativeRows items={waiting} today={today} />
+            </Panel>
+            <Panel icon={<CheckSquare size={16} />} title="Approved & live">
+              {done.length === 0 && <Empty>Nothing approved yet.</Empty>}
+              <CreativeRows items={done} today={today} />
+            </Panel>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/operations/creative" className={buttonClass.secondary}>Editor handbook (Wiki)</Link>
+            <Link href="/assets?s=brand" className={buttonClass.secondary}>Brand assets</Link>
+          </div>
+        </Band>
+      )}
+
+      {isCs && (
+        <Band title="Customer Success" note="Your SOPs and the knowledge you answer customers with." href="/operations/customer-success" link="Open the hub">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Panel icon={<BookOpen size={16} />} title="SOPs & knowledge" href="/operations/customer-success" link="All">
+              {csDocs.length === 0 && <Empty>No documents yet.</Empty>}
+              <ul className="flex flex-col gap-1.5">
+                {csDocs.slice(0, 8).map((d) => (
+                  <li key={d.key}><Link href={`/operations/customer-success?doc=${encodeURIComponent(d.key)}`} className="text-sm hover:text-brand">{d.title}</Link></li>
+                ))}
+              </ul>
+            </Panel>
+            <Panel icon={<Package size={16} />} title="Quick links">
+              <ul className="flex flex-col gap-1.5 text-sm">
+                <li><Link href="/assets?s=products" className="hover:text-brand">Product photos & size guide</Link></li>
+                <li><Link href="/wiki" className="hover:text-brand">Wiki</Link></li>
+                <li><Link href="/calendar" className="hover:text-brand">Calendar</Link></li>
+              </ul>
+            </Panel>
+          </div>
+        </Band>
+      )}
+
       {headline && headline.length > 0 && (
         <Band title="Business" note="Last 7 days compared with the 7 days before." href="/command-center?range=7" link="Open Data">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -165,7 +225,7 @@ export default async function HomePage() {
         </Band>
       )}
 
-      <Band title="Company & work" note="Where the company is heading and what the team is working on.">
+      {!isEditor && !isCs && <Band title="Company & work" note="Where the company is heading and what the team is working on.">
         <div className={cn("grid grid-cols-1 gap-4", seesCompany ? "lg:grid-cols-2" : "")}>
           {seesCompany && (
             <Panel icon={<Target size={16} />} title="Goals" href="/goals" link="All goals">
@@ -238,8 +298,29 @@ export default async function HomePage() {
             ))}
           </Panel>
         </div>
-      </Band>
+      </Band>}
     </div>
+  );
+}
+
+function CreativeRows({ items, today }: { items: Creative[]; today: string }) {
+  return (
+    <ul className="flex flex-col gap-2.5">
+      {items.slice(0, 6).map((c) => {
+        const late = c.due_date && c.due_date < today && !["approved", "live"].includes(c.stage);
+        return (
+          <li key={c.id}>
+            <Link href={`/creative/${c.number}`} className="group flex flex-col gap-0.5">
+              <span className="flex items-center justify-between gap-2 text-sm">
+                <span className="truncate font-mono font-medium group-hover:text-brand">{c.title}</span>
+                {c.due_date && <span className={cn("shrink-0 text-xs", late ? "font-medium text-danger" : "text-ink-2")}>{formatDue(c.due_date)}</span>}
+              </span>
+              <span className={cn("text-xs", c.latest_review === "changes_requested" ? "text-warn-ink" : "text-ink-2")}>{nextStep(c).text}{c.product ? ` · ${c.product}` : ""}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

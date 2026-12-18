@@ -57,11 +57,17 @@ export const demoInvitations: Invitation[] = [
 ];
 
 export function demoSession(): Session {
+  // Preview a role home locally: LEAFS_PREVIEW_AS=video_editor | cs_agent.
+  const as = process.env.LEAFS_PREVIEW_AS;
+  const perms = as === "video_editor" ? ["creative.read_assigned", "wiki.read", "assets.read"]
+    : as === "cs_agent" ? ["projects.read", "projects.write", "directory.read", "cs.read", "ops.read_stock", "wiki.read", "assets.read"] : null;
   return {
     profile: demoProfiles[0],
-    roleNames: ["Founder / Super Admin"],
-    access: new Access([{ permission: "*", departmentId: null }]),
+    roleNames: [perms ? (as === "video_editor" ? "Video Editor" : "Customer Success Agent") : "Founder / Super Admin"],
+    access: new Access(perms ? perms.map((permission) => ({ permission, departmentId: null })) : [{ permission: "*", departmentId: null }]),
     preview: true,
+    aal2: true,
+    needsTwoStep: false,
   };
 }
 

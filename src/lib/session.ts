@@ -6,12 +6,17 @@ import { Access, type Grant } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 import { demoSession } from "@/lib/demo";
+import { ADMIN_PERMISSIONS } from "@/lib/permission-catalog";
 
 export interface Session {
   profile: Profile;
   roleNames: string[];
   access: Access;
   preview: boolean;
+  /** Signed in with a second factor (authenticator app). */
+  aal2: boolean;
+  /** Holds admin rights but has not done two-step sign-in this session: sent to /two-step. */
+  needsTwoStep: boolean;
 }
 
 /**
@@ -44,7 +49,10 @@ export const getSession = cache(async (): Promise<Session> => {
       grants.push({ permission: rp.permission_key, departmentId: row.department_id });
     }
   }
-  return { profile, roleNames, access: new Access(grants), preview: false };
+  const access = new Access(grants);
+  const aal2 = (claims?.claims as { aal?: string } | undefined)?.aal === "aal2";
+  const isAdmin = ADMIN_PERMISSIONS.some((p) => (p === "*" ? access.isSuperAdmin : access.canAnywhere(p)));
+  return { profile, roleNames, access, preview: false, aal2, needsTwoStep: isAdmin && !aal2 };
 });
 
 export async function requirePermission(permission: string) {

@@ -6,6 +6,7 @@ import { cn } from "@/components/ui/primitives";
 
 const TABS = [
   { href: "/admin/users", label: "Users" },
+  { href: "/admin/access", label: "Who sees what" },
   { href: "/admin/roles", label: "Roles & permissions" },
   { href: "/admin/audit", label: "Audit log" },
 ];

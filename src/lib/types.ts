@@ -49,6 +49,8 @@ export interface Invitation {
   status: "pending" | "accepted" | "revoked";
   expires_at: string;
   created_at: string;
+  last_sent_at?: string;
+  send_count?: number;
 }
 
 export interface Status {

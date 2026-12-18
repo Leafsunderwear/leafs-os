@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { Rail } from "@/components/shell/rail";
 import { Topbar } from "@/components/shell/topbar";
@@ -10,6 +11,8 @@ import { getSession } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [session, unread] = await Promise.all([getSession(), getUnreadCount()]);
+  // Admin rights need two-step sign-in (the database refuses access changes without it, too).
+  if (session.needsTwoStep) redirect("/two-step");
   const items = visibleNav(session.access);
   const name = session.profile.full_name ?? session.profile.email;
 

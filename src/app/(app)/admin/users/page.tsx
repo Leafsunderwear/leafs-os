@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { addRole, removeRole, revokeInvitation, setDepartment } from "../actions";
 import { InviteForm } from "./invite-form";
 import { StatusButton } from "./status-button";
+import { ResendButton } from "./resend-button";
 import { Avatar, buttonClass, cn, inputClass, SectionLabel } from "@/components/ui/primitives";
 import { getAdminData } from "@/lib/data";
 import { getSession } from "@/lib/session";
@@ -28,13 +29,17 @@ export default async function UsersPage() {
 
       {invitations.length > 0 && (
         <section className="flex flex-col gap-3">
-          <SectionLabel>Open invitations · {invitations.length}</SectionLabel>
+          <SectionLabel>Waiting to sign in for the first time · {invitations.length}</SectionLabel>
           <ul className="flex flex-col">
             {invitations.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3 text-sm">
                 <span className="min-w-[220px] flex-1">{i.email}</span>
                 <span className="text-ink-2">{roleName.get(i.role_id)}{i.department_id ? ` · ${deptName.get(i.department_id)}` : ""}</span>
-                <span className="text-xs text-ink-2">expires {new Date(i.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                <span className="text-xs text-ink-2">
+                  sent {new Date(i.last_sent_at ?? i.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{(i.send_count ?? 1) > 1 ? ` (${i.send_count}×)` : ""}
+                  {" · "}{new Date(i.expires_at) < new Date() ? <span className="text-danger">expired</span> : `expires ${new Date(i.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
+                </span>
+                {canManage && <ResendButton id={i.id} />}
                 {canManage && (
                   <form action={revokeInvitation.bind(null, i.id)}><button type="submit" className={buttonClass.ghost}>Revoke</button></form>
                 )}

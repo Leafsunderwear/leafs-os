@@ -20,7 +20,7 @@ async function sql<T = Record<string, unknown>>(text: string, params: unknown[] 
 }
 
 /** Runs `fn` as an authenticated user (or anon) inside a transaction that is always rolled back. */
-async function as<T>(user: string | null, fn: () => Promise<T>): Promise<T> {
+async function as<T>(user: string | null, fn: () => Promise<T>, aal: "aal1" | "aal2" = "aal2"): Promise<T> {
   await db.query("begin");
   try {
     if (user === null) {
@@ -28,6 +28,7 @@ async function as<T>(user: string | null, fn: () => Promise<T>): Promise<T> {
     } else {
       await db.query("set local role authenticated");
       await db.query("select set_config('request.jwt.claim.sub', $1, true)", [ids[user]]);
+      await db.query("select set_config('request.jwt.claim.aal', $1, true)", [aal]);
     }
     return await fn();
   } finally {
@@ -548,5 +549,35 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     await as("mitch", () => expectDenied(sql("insert into task_attachments (task_id, kind, name, storage_path) values ($1, 'file', 'x', $2)", [ids.cre1, `${ids.mkt1}/x.pdf`])));
     await as("sanne", () => expectDenied(sql("insert into storage.objects (bucket_id, name) values ('task-files', $1)", [`${ids.cre1}/x.pdf`])));
     expect(await as("eva", () => sql("select to_id from entity_links where from_id = $1", [ids.cre1]))).toHaveLength(1);
+  });
+
+  it("access changes need two-step sign-in, even for a Super Admin", async () => {
+    const editor = (await sql<{ id: string }>("select id from roles where key='video_editor'"))[0].id;
+    await as("mitch", () => expectDenied(sql("insert into role_permissions (role_id, permission_key) values ($1, 'finance.read')", [editor])), "aal1");
+    await as("mitch", () => expectDenied(sql("insert into user_roles (user_id, role_id) values ($1, $2)", [ids.jordy, editor])), "aal1");
+    await as("mitch", () => expectDenied(sql("insert into invitations (email, role_id) values ('x@y.com', $1)", [editor])), "aal1");
+    await as("mitch", async () => {
+      await sql("insert into role_permissions (role_id, permission_key) values ($1, 'finance.read')", [editor]);
+      await sql("insert into invitations (email, role_id) values ('x@y.com', $1)", [editor]);
+    }, "aal2");
+  });
+
+  it("only a Super Admin edits role permissions; admins without it cannot", async () => {
+    const editor = (await sql<{ id: string }>("select id from roles where key='video_editor'"))[0].id;
+    await as("sanne", () => expectDenied(sql("insert into role_permissions (role_id, permission_key) values ($1, 'finance.read')", [editor])));
+    expect(await as("eva", () => sql("delete from role_permissions where role_id=$1 returning 1", [editor]))).toHaveLength(0);
+  });
+
+  it("invitations are limited to 20 an hour per admin", async () => {
+    const editor = (await sql<{ id: string }>("select id from roles where key='video_editor'"))[0].id;
+    await as("mitch", async () => {
+      for (let i = 0; i < 20; i++) await sql("insert into invitations (email, role_id, invited_by) values ($1, $2, $3)", [`p${i}@x.com`, editor, ids.mitch]);
+      await expectDenied(sql("insert into invitations (email, role_id, invited_by) values ('p21@x.com', $1, $2)", [editor, ids.mitch]));
+    });
+  });
+
+  it("video editors and CS agents can open the asset library", async () => {
+    const r = await sql<{ key: string }>("select r.key from role_permissions rp join roles r on r.id=rp.role_id where rp.permission_key='assets.read' and r.key in ('video_editor','cs_agent') order by 1");
+    expect(r.map((x) => x.key)).toEqual(["cs_agent", "video_editor"]);
   });
 });
