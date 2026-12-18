@@ -5,22 +5,27 @@ import { AssetBrowser } from "./browser";
 import { getApprovedDesigns, getLibrary, SECTIONS, type SectionId } from "@/lib/assets";
 import { isPreview } from "@/lib/env";
 import { shopifyConfigured } from "@/lib/integrations/shopify";
-import { requirePermission } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/session";
 import { BRAND_COLORS, BRAND_RULES } from "@/lib/studio/shared/brand";
 
 export const metadata: Metadata = { title: "Asset Library" };
 export const maxDuration = 300;
 
 export default async function AssetsPage({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
-  const session = await requirePermission("assets.read");
+  const session = await getSession();
+  // Full library, or media only (video editors: brand, product photos, designs — no documents).
+  const full = session.access.canAnywhere("assets.read");
+  if (!full && !session.access.canAnywhere("assets.read_media")) redirect("/home");
+  const sections = full ? SECTIONS : SECTIONS.filter((x) => x.id !== "documents");
   const sp = await searchParams;
-  const section = (["all", ...SECTIONS.map((s) => s.id)] as string[]).includes(sp.s ?? "") ? (sp.s as SectionId) : "all";
+  const section = (["all", ...sections.map((s) => s.id)] as string[]).includes(sp.s ?? "") ? (sp.s as SectionId) : "all";
   const [assets, designs] = await Promise.all([getLibrary(), getApprovedDesigns()]);
   const canWrite = session.access.canAnywhere("assets.write");
   const canAi = session.access.canAnywhere("studio.use");
 
   const counts: Record<string, number> = { all: assets.length + designs.length };
-  for (const s of SECTIONS) counts[s.id] = assets.filter((a) => (s.kinds as string[]).includes(a.kind)).length + (s.id === "designs" ? designs.length : 0);
+  for (const s of sections) counts[s.id] = assets.filter((a) => (s.kinds as string[]).includes(a.kind)).length + (s.id === "designs" ? designs.length : 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -34,7 +39,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
       </div>
 
       <nav aria-label="Sections" className="flex flex-wrap gap-1 border-b border-line">
-        {[{ id: "all", label: "All" }, ...SECTIONS].map((s) => (
+        {[{ id: "all", label: "All" }, ...sections].map((s) => (
           <Link key={s.id} href={s.id === "all" ? "/assets" : `/assets?s=${s.id}`} scroll={false} aria-current={section === s.id ? "page" : undefined}
             className={`-mb-px border-b-2 px-3 py-2 text-sm ${section === s.id ? "border-brand font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}>
             {s.label} <span className="text-xs text-ink-2 tabular-nums">{counts[s.id]}</span>

@@ -40,7 +40,7 @@ export const NAV: NavItem[] = [
   { label: "AI Studio", href: "/studio", icon: "sparkles", anyOf: ["studio.use"], group: "work" },
   // Operations is the company hub: department hubs, Wiki, Assets, onboardings and tools all live inside it (feedback 16 Dec).
   // Marketing is off the menu for now; its pages still exist and campaigns still show in Creative Management.
-  { label: "Operations", href: "/operations", icon: "box", anyOf: ["ops.read", "ops.write", "wiki.read", "assets.read"], group: "company" },
+  { label: "Operations", href: "/operations", icon: "box", anyOf: ["ops.read", "ops.write", "wiki.read", "assets.read", "assets.read_media"], group: "company" },
   { label: "Finance", href: "/finance", icon: "lock", anyOf: ["finance.read", "finance.write"], group: "company" },
   // Settings: admins only (feedback 14 Dec). Inbox, Announcements and Customer Success are off the menu for now;
   // their pages still exist and notifications still show on Home.

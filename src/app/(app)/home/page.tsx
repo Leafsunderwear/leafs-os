@@ -183,6 +183,7 @@ export default async function HomePage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/operations/creative" className={buttonClass.secondary}>Editor handbook (Wiki)</Link>
+            <Link href="/assets" className={buttonClass.secondary}>Logos & product photos</Link>
             <Link href="/studio" className={buttonClass.secondary}>AI Studio</Link>
           </div>
         </Band>

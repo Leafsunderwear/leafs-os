@@ -14,7 +14,7 @@ export function OpsNav({ active, access, title, intro }: { active: OpsSection; a
     { id: "hubs", label: "Departments", href: "/operations", show: true },
     // Company Wiki and Asset Library: for company-wide rights. Department roles (video editor, CS) only see their own hub.
     { id: "wiki", label: "Wiki", href: "/wiki", show: ops || access.can("wiki.read") },
-    { id: "assets", label: "Assets", href: "/assets", show: ops || access.can("assets.read") },
+    { id: "assets", label: "Assets", href: "/assets", show: ops || access.can("assets.read") || access.canAnywhere("assets.read_media") },
     { id: "onboardings", label: "Onboardings", href: "/operations?tab=onboardings", show: ops },
     { id: "tools", label: "Tools & access", href: "/operations?tab=tools", show: ops },
   ];

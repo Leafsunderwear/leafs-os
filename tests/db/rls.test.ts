@@ -580,7 +580,7 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
 
   it("roles as set on 18 Dec: editors get projects, studio and assets; CS only CS knowledge", async () => {
     const perms = async (key: string) => (await sql<{ k: string }>("select rp.permission_key k from role_permissions rp join roles r on r.id=rp.role_id where r.key=$1 order by 1", [key])).map((x) => x.k);
-    expect(await perms("video_editor")).toEqual(["assets.read", "company.read", "creative.read_assigned", "projects.read", "projects.write", "studio.use", "wiki.read"]);
+    expect(await perms("video_editor")).toEqual(["assets.read_media", "company.read", "creative.read_assigned", "projects.read", "projects.write", "studio.use", "wiki.read"]);
     expect(await perms("cs_agent")).toEqual(["company.read", "cs.read", "ops.read_stock", "wiki.read"]);
   });
 
@@ -591,5 +591,21 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     const r = await sql<{ department_id: string }>("select department_id from user_roles where user_id=$1 order by department_id", [u]);
     expect(r.map((x) => x.department_id).sort()).toEqual([ids.creative, ids.marketing].sort());
     await sql("delete from auth.users where id=$1", [u]);
+  });
+
+  it("video editors see brand and product media, not documents — files included", async () => {
+    const editor = (await sql<{ id: string }>("select id from roles where key='video_editor'"))[0].id;
+    await asCommit("mitch", async () => {
+      await sql("insert into library_assets (title, kind, storage_path, mime) values ('Black boxer', 'product_photo', 'm1/boxer.jpg', 'image/jpeg'), ('Contract', 'document', 'm2/contract.pdf', 'application/pdf')");
+      await sql("insert into storage.objects (bucket_id, name) values ('library', 'm1/boxer.jpg'), ('library', 'm2/contract.pdf')");
+      await sql("insert into user_roles (user_id, role_id, department_id) values ($1, $2, $3)", [ids.jordy, editor, ids.creative]);
+    });
+    const titles = (await as("jordy", () => sql<{ title: string }>("select title from library_assets order by title"))).map((r) => r.title);
+    expect(titles).toContain("Black boxer");
+    expect(titles).not.toContain("Contract");
+    const files = (await as("jordy", () => sql<{ name: string }>("select name from storage.objects where bucket_id='library'"))).map((r) => r.name);
+    expect(files).toContain("m1/boxer.jpg");
+    expect(files).not.toContain("m2/contract.pdf");
+    await asCommit("mitch", () => sql("delete from user_roles where user_id=$1 and role_id=$2", [ids.jordy, editor]));
   });
 });

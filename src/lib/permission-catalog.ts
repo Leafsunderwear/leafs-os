@@ -45,7 +45,8 @@ export const PERMISSION_GROUPS: { module: string; items: PermissionInfo[] }[] = 
   { module: "Operations, Wiki & Assets", items: [
     { key: "wiki.read", label: "Read the Wiki and department hubs", level: "view" },
     { key: "wiki.write", label: "Write Wiki pages", level: "edit" },
-    { key: "assets.read", label: "View and download assets", level: "view" },
+    { key: "assets.read_media", label: "Brand & product media only (logos, photos, designs)", level: "view" },
+    { key: "assets.read", label: "View and download all assets, incl. documents", level: "view" },
     { key: "assets.write", label: "Upload and edit assets", level: "edit" },
     { key: "ops.read_stock", label: "Stock levels", level: "view" },
     { key: "ops.read", label: "Operations workspace", level: "view" },

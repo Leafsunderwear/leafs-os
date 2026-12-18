@@ -21,7 +21,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   const { tab: t } = await searchParams;
   const tab = canRead && (t === "tools" || t === "onboardings") ? t : "hubs";
   const [onboardings, templates, tools, people] = await Promise.all([getOnboardings(), canRead ? getTemplates() : [], canRead && tab === "tools" ? getTools() : [], getPeople()]);
-  if (!canRead && !session.access.canAny(["wiki.read", "assets.read"])) {
+  if (!canRead && !session.access.canAny(["wiki.read", "assets.read", "assets.read_media"])) {
     // People without the Operations workspace only see their own onboarding.
     const mine = onboardings.find((o) => !o.completed_at) ?? onboardings[0];
     if (mine) redirect(`/operations/onboardings/${mine.id}`);

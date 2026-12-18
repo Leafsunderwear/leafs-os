@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { z } from "zod/v3";
 import { adoptUploadedFile, currentScopeClient, read, saveAsset, STUDIO_BUCKET } from "@/lib/studio/server/store";
 import { studio } from "@/lib/studio/server/guard";
+import { getSession } from "@/lib/session";
 import { syncLibraryProductPhotos } from "@/lib/studio/server/library-sync";
 import type { AssetKind } from "@/lib/studio/shared/models";
 
@@ -42,6 +43,10 @@ export async function POST(req: Request) {
   const parsed = Register.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid upload" }, { status: 400 });
   const { path: rawPath, name, type, kind, logoVariant, projectId, productId } = parsed.data;
+  // Brand files (logo, font, product references) change every creative: brand maintainers only.
+  if (["brand_font", "brand_logo", "product_ref"].includes(kind) && !(await getSession()).access.canAnywhere("assets.write")) {
+    return NextResponse.json({ error: "Only brand maintainers can change logos, fonts and product photos. Add them in Assets." }, { status: 403 });
+  }
   return studio({}, async () => {
     const cleanup = () => currentScopeClient().storage.from(STUDIO_BUCKET).remove([rawPath]);
     const buf = await adoptUploadedFile(rawPath);

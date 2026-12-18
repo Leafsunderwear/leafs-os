@@ -8,7 +8,7 @@ import type { Department, Role } from "@/lib/types";
 
 /** Role templates: picking a role fills in the department that role belongs to and says what they will see. */
 const TEMPLATES: Record<string, { dept?: string; extra?: string[]; sees: string }> = {
-  video_editor: { dept: "creative", extra: ["marketing"], sees: "Their own Home, Tasks, Calendar, projects of Creative and Marketing, their own creatives, the AI Studio and the Creative & video editors hub in Operations." },
+  video_editor: { dept: "creative", extra: ["marketing"], sees: "Their own Home, Tasks, Calendar, projects of Creative and Marketing, their own creatives, the AI Studio, logos/product photos/designs in Assets and the Creative & video editors hub in Operations." },
   cs_agent: { dept: "customer-success", sees: "Their own Home, Tasks, Calendar and the Customer Success hub in Operations." },
   freelancer: { sees: "Only the tasks and creatives assigned to them." },
   employee: { sees: "Projects of their department, creatives, the Wiki and campaigns (read)." },
