@@ -18,6 +18,7 @@ import { change, fmt } from "@/lib/format";
 import { sourceVisibility } from "@/lib/visibility";
 import { getCreatives } from "@/lib/studio";
 import { getSession } from "@/lib/session";
+import { isFocusedRole } from "@/lib/nav";
 import { addDays, formatDay, formatTime, localDate, zonedToUtc } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Home" };
@@ -44,8 +45,9 @@ export default async function HomePage() {
 
   const seesCreative = access.canAny(["creative.approve"]);
   // Role homes: a video editor works on their own creatives; Customer Success on tickets, SOPs and stock.
-  const isEditor = !access.isSuperAdmin && access.canAnywhere("creative.read_assigned") && !access.canAnywhere("creative.read");
-  const isCs = !access.isSuperAdmin && access.canAnywhere("cs.read") && !access.canAnywhere("commandcenter.read");
+  const roleFocus = isFocusedRole(access);
+  const isEditor = roleFocus === "editor";
+  const isCs = roleFocus === "cs";
   // Everything in parallel: one round trip instead of four in a row.
   const [tasks, notifications, activity, events, goals, projects, workload, creatives, onboardings, departments] = await Promise.all([
     getMyOpenTasks(session), getNotifications(isEditor || isCs ? 6 : 5), getRecentActivity(6),
@@ -181,7 +183,7 @@ export default async function HomePage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/operations/creative" className={buttonClass.secondary}>Editor handbook (Wiki)</Link>
-            <Link href="/assets?s=brand" className={buttonClass.secondary}>Brand assets</Link>
+            <Link href="/studio" className={buttonClass.secondary}>AI Studio</Link>
           </div>
         </Band>
       )}
@@ -199,8 +201,8 @@ export default async function HomePage() {
             </Panel>
             <Panel icon={<Package size={16} />} title="Quick links">
               <ul className="flex flex-col gap-1.5 text-sm">
-                <li><Link href="/assets?s=products" className="hover:text-brand">Product photos & size guide</Link></li>
-                <li><Link href="/wiki" className="hover:text-brand">Wiki</Link></li>
+                <li><Link href="/operations/customer-success" className="hover:text-brand">Customer Success hub</Link></li>
+                <li><Link href="/tasks" className="hover:text-brand">My tasks</Link></li>
                 <li><Link href="/calendar" className="hover:text-brand">Calendar</Link></li>
               </ul>
             </Panel>

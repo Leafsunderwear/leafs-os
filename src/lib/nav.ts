@@ -19,6 +19,8 @@ export interface NavItem {
   icon: IconName;
   /** Shown when the user holds any of these permissions (in any scope). Empty = every active user. */
   anyOf: string[];
+  /** Hidden for video editors and CS agents, who get a focused menu (Mitch, 18 Dec). */
+  notForFocusedRoles?: boolean;
   /** Being built: shown with an "In progress" mark in the menu. */
   inProgress?: boolean;
   /** Roadmap phase in which the module becomes real; undefined = available now. */
@@ -31,9 +33,9 @@ export const NAV: NavItem[] = [
   { label: "Tasks", href: "/tasks", icon: "tasks", anyOf: [], group: "personal" },
   { label: "Calendar", href: "/calendar", icon: "calendar", anyOf: [], group: "personal" },
   { label: "Data", href: "/command-center", icon: "chart", anyOf: ["commandcenter.read", "commandcenter.read_marketing"], group: "insights" },
-  { label: "Goals", href: "/goals", icon: "target", anyOf: ["company.read"], group: "insights" },
+  { label: "Goals", href: "/goals", icon: "target", anyOf: ["company.read"], group: "insights", notForFocusedRoles: true },
   { label: "Research", href: "/research", icon: "database", anyOf: ["research.use"], group: "insights", inProgress: true },
-  { label: "Projects", href: "/projects", icon: "folder", anyOf: [], group: "work" },
+  { label: "Projects", href: "/projects", icon: "folder", anyOf: ["projects.read", "projects.read_all", "projects.create"], group: "work" },
   { label: "Creative Management", short: "Creatives", href: "/creative", icon: "film", anyOf: ["creative.read", "creative.read_assigned"], group: "work" },
   { label: "AI Studio", href: "/studio", icon: "sparkles", anyOf: ["studio.use"], group: "work" },
   // Operations is the company hub: department hubs, Wiki, Assets, onboardings and tools all live inside it (feedback 16 Dec).
@@ -53,6 +55,18 @@ export const MODULE_INFO: Record<string, { title: string; phase: number; summary
   assets: { title: "Asset Library", phase: 4, summary: "Photography, creatives, brand files and documents with versions, tags and permissions." },
 };
 
+/**
+ * Video editors and Customer Success agents work in a focused menu: their own work, not company dashboards.
+ * Recognised by their rights, so it also follows changes made in Admin → Roles & permissions.
+ */
+export function isFocusedRole(access: Access): "editor" | "cs" | null {
+  if (access.isSuperAdmin) return null;
+  if (access.canAnywhere("creative.read_assigned") && !access.canAnywhere("creative.read")) return "editor";
+  if (access.canAnywhere("cs.read") && !access.canAny(["commandcenter.read", "projects.read", "projects.read_all"])) return "cs";
+  return null;
+}
+
 export function visibleNav(access: Access): NavItem[] {
-  return NAV.filter((item) => item.anyOf.length === 0 || access.canAny(item.anyOf));
+  const focused = isFocusedRole(access) !== null;
+  return NAV.filter((item) => (item.anyOf.length === 0 || access.canAny(item.anyOf)) && !(focused && item.notForFocusedRoles));
 }

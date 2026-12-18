@@ -10,6 +10,9 @@ const ERRORS: Record<string, string> = {
   google: "Google sign-in did not start. Try again.",
   callback: "That sign-in link is invalid or has expired. Request a new one.",
   "not-configured": "Login is not configured yet: the Supabase keys are missing.",
+  invite: "This invite link is not valid. Ask Mitch or Nick for a new one.",
+  "invite-used": "This invite link was already used. Sign in below with the same email address, or ask for a new sign-in link.",
+  "invite-expired": "This invite link has expired. Ask Mitch or Nick for a new one.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {

@@ -5,12 +5,15 @@ import { z } from "zod";
 import { isPreview, siteUrl } from "@/lib/env";
 import { getSession, requirePermission } from "@/lib/session";
 import { ALL_PERMISSION_KEYS } from "@/lib/permission-catalog";
+import { newInviteToken } from "@/lib/invite-links";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export interface AdminState {
   ok: boolean;
   message: string;
+  /** A personal link to send yourself (WhatsApp, Slack…) when email is not set up. */
+  link?: string;
 }
 
 const PREVIEW: AdminState = { ok: false, message: "Preview mode: nothing is saved." };
@@ -20,6 +23,8 @@ const Invite = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
   role_id: uuid,
   department_id: z.union([z.literal(""), uuid]),
+  extra_department_ids: z.string().optional().transform((v) => (v ? v.split(",").filter((x) => uuid.safeParse(x).success) : [])),
+  delivery: z.enum(["link", "email"]).default("link"),
 });
 
 /**
@@ -36,11 +41,14 @@ export async function inviteUser(_prev: AdminState, form: FormData): Promise<Adm
   const { data: existing } = await supabase.from("profiles").select("id").eq("email", parsed.data.email).maybeSingle();
   if (existing) return { ok: false, message: "This person already has an account. Give them a role in the list below." };
 
+  const link = parsed.data.delivery === "link" ? newInviteToken() : null;
   const { error } = await supabase.from("invitations").insert({
     email: parsed.data.email,
     role_id: parsed.data.role_id,
     department_id: parsed.data.department_id || null,
+    extra_department_ids: parsed.data.extra_department_ids,
     invited_by: session.profile.id,
+    ...(link ? { link_token_hash: link.hash } : {}),
   });
   if (error) {
     if (error.code === "23505") return { ok: false, message: "There is already an open invitation for this address — use “Send again”." };
@@ -48,12 +56,13 @@ export async function inviteUser(_prev: AdminState, form: FormData): Promise<Adm
     return { ok: false, message: "The invitation could not be saved." };
   }
 
+  revalidatePath("/admin/users");
+  if (link) return { ok: true, message: `Invite link for ${parsed.data.email} — send it yourself. Valid 14 days, works once.`, link: link.url };
+
   const { error: mailError } = await createAdminClient().auth.admin.inviteUserByEmail(parsed.data.email, {
     redirectTo: `${siteUrl}/auth/callback?next=/home`,
   });
-  if (mailError) return { ok: false, message: `Invitation saved, but the email failed: ${mailError.message}` };
-
-  revalidatePath("/admin/users");
+  if (mailError) return { ok: false, message: `Invitation saved, but the email failed: ${mailError.message}. Use “Copy invite link” instead.` };
   return { ok: true, message: `Invitation sent to ${parsed.data.email}.` };
 }
 
@@ -155,4 +164,35 @@ export async function resendInvitation(id: string): Promise<AdminState> {
   }
   revalidatePath("/admin/users");
   return { ok: true, message: `Sent again to ${inv.email}.` };
+}
+
+/** New personal invite link for an open invitation (the old link stops working). */
+export async function createInviteLink(id: string): Promise<AdminState> {
+  if (isPreview) return { ...PREVIEW, link: `${siteUrl}/join?t=preview-example-token` };
+  await requirePermission("admin.users.manage");
+  const supabase = await createClient();
+  const link = newInviteToken();
+  const { data, error } = await supabase.from("invitations")
+    .update({ link_token_hash: link.hash, link_used_at: null, last_sent_at: new Date().toISOString(), expires_at: new Date(Date.now() + 14 * 864e5).toISOString() })
+    .eq("id", uuid.parse(id)).eq("status", "pending").select("email").single();
+  if (error || !data) return { ok: false, message: "This invitation is no longer open." };
+  revalidatePath("/admin/users");
+  return { ok: true, message: `New link for ${data.email}. Valid 14 days, works once; the previous link no longer works.`, link: link.url };
+}
+
+/**
+ * One-time sign-in link for someone who already has an account (no email set up yet, new laptop…).
+ * Supabase keeps it valid for its OTP lifetime (1 hour by default).
+ */
+export async function createSignInLink(userId: string): Promise<AdminState> {
+  if (isPreview) return { ...PREVIEW, link: `${siteUrl}/auth/confirm?token_hash=preview&type=magiclink` };
+  const session = await requirePermission("admin.users.manage");
+  if (!session.aal2) return { ok: false, message: "Sign in with your second step first." };
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("profiles").select("email, status").eq("id", uuid.parse(userId)).single();
+  if (!p) return { ok: false, message: "Unknown user." };
+  if (p.status !== "active") return { ok: false, message: "This account is deactivated." };
+  const { data, error } = await createAdminClient().auth.admin.generateLink({ type: "magiclink", email: p.email });
+  if (error || !data.properties?.hashed_token) return { ok: false, message: "Could not make a link." };
+  return { ok: true, message: `Sign-in link for ${p.email} — works once, within 1 hour.`, link: `${siteUrl}/auth/confirm?token_hash=${data.properties.hashed_token}&type=magiclink` };
 }

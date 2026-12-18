@@ -179,7 +179,8 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
   });
 
   it("members-only project stays hidden from non-members", async () => {
-    expect(await as("sanne", taskIds)).toEqual(["ALL-1", "T-1"]);
+    // Since 18 Dec CS agents have no Projects: only the task assigned to them.
+    expect(await as("sanne", taskIds)).toEqual(["T-1"]);
   });
 
   it("personal tasks stay private to their creator", async () => {
@@ -456,7 +457,8 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
       await sql("insert into storage.objects (bucket_id, name) values ('library', 'a1/logo.png')");
     });
     expect(await as("eva", () => sql("select id from library_assets"))).toHaveLength(1);    // employee: wiki.read → assets.read
-    expect(await as("sanne", () => sql("select name from storage.objects where bucket_id='library'"))).toHaveLength(1);
+    expect(await as("eva", () => sql("select name from storage.objects where bucket_id='library'"))).toHaveLength(1);
+    expect(await as("sanne", () => sql("select id from library_assets"))).toHaveLength(0); // CS: no Asset Library since 18 Dec
     expect(await as("stranger", () => sql("select id from library_assets"))).toHaveLength(0);
     await as("eva", () => expectDenied(sql("insert into library_assets (title, kind, storage_path, mime) values ('x', 'other', 'x/x.png', 'image/png')")));
     await as("eva", () => expectDenied(sql("insert into storage.objects (bucket_id, name) values ('library', 'x/x.png')")));
@@ -576,8 +578,18 @@ describe.skipIf(!ADMIN_URL)("RLS per role", () => {
     });
   });
 
-  it("video editors and CS agents can open the asset library", async () => {
-    const r = await sql<{ key: string }>("select r.key from role_permissions rp join roles r on r.id=rp.role_id where rp.permission_key='assets.read' and r.key in ('video_editor','cs_agent') order by 1");
-    expect(r.map((x) => x.key)).toEqual(["cs_agent", "video_editor"]);
+  it("roles as set on 18 Dec: editors get projects, studio and assets; CS only CS knowledge", async () => {
+    const perms = async (key: string) => (await sql<{ k: string }>("select rp.permission_key k from role_permissions rp join roles r on r.id=rp.role_id where r.key=$1 order by 1", [key])).map((x) => x.k);
+    expect(await perms("video_editor")).toEqual(["assets.read", "company.read", "creative.read_assigned", "projects.read", "projects.write", "studio.use", "wiki.read"]);
+    expect(await perms("cs_agent")).toEqual(["company.read", "cs.read", "ops.read_stock", "wiki.read"]);
+  });
+
+  it("an invitation can grant the role in several departments", async () => {
+    const editor = (await sql<{ id: string }>("select id from roles where key='video_editor'"))[0].id;
+    await sql("insert into invitations (email, role_id, department_id, extra_department_ids) values ('ed@x.com', $1, $2, array[$3]::uuid[])", [editor, ids.creative, ids.marketing]);
+    const u = (await sql<{ id: string }>("insert into auth.users (email) values ('ed@x.com') returning id"))[0].id;
+    const r = await sql<{ department_id: string }>("select department_id from user_roles where user_id=$1 order by department_id", [u]);
+    expect(r.map((x) => x.department_id).sort()).toEqual([ids.creative, ids.marketing].sort());
+    await sql("delete from auth.users where id=$1", [u]);
   });
 });

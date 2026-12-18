@@ -42,14 +42,69 @@ create policy invitations_update on public.invitations for update to authenticat
 create policy invitations_delete on public.invitations for delete to authenticated
   using (app.has_permission('admin.users.manage') and app.aal2());
 
--- 3. Role defaults for the first team members.
---    Video editors: their own creatives (row rules already allow owner/maker), the Wiki and the brand files they edit with.
+-- 3. Roles as Mitch set them (18 Dec).
+--    Video Editor: own Home, Tasks, Calendar, Projects of Creative + Marketing, own creatives, AI Studio,
+--    Operations = only the Creative & video editors hub. Assets stay readable (the AI Studio uses product photos)
+--    but the Wiki/Assets tabs only show for company-wide rights.
+--    Customer Success Agent: own Home, Tasks, Calendar, Operations = only the Customer Success hub.
+--    company.read keeps company events in their Calendar (Goals stay out of their menu, see nav.ts).
+--    Both roles are given per department (scope), so wiki.read and projects.* only reach those departments.
+delete from public.role_permissions rp using public.roles r
+where rp.role_id = r.id and r.key = 'video_editor';
 insert into public.role_permissions (role_id, permission_key)
-select r.id, p.k from public.roles r, (values ('assets.read')) as p(k)
+select r.id, p.k from public.roles r,
+  (values ('creative.read_assigned'), ('studio.use'), ('projects.read'), ('projects.write'), ('wiki.read'), ('assets.read'), ('company.read')) as p(k)
 where r.key = 'video_editor'
 on conflict do nothing;
---    Customer Success: the Wiki/hubs and assets (product photos, size guide) they answer customers with.
+
+delete from public.role_permissions rp using public.roles r
+where rp.role_id = r.id and r.key = 'cs_agent';
 insert into public.role_permissions (role_id, permission_key)
-select r.id, p.k from public.roles r, (values ('assets.read')) as p(k)
+select r.id, p.k from public.roles r,
+  (values ('cs.read'), ('wiki.read'), ('ops.read_stock'), ('company.read')) as p(k)
 where r.key = 'cs_agent'
 on conflict do nothing;
+
+-- 4. An invitation can give the role in more than one department (Video Editor: Creative + Marketing).
+alter table public.invitations add column if not exists extra_department_ids uuid[] not null default '{}';
+
+create or replace function app.handle_new_user()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  inv public.invitations%rowtype;
+  v_email text := lower(new.email);
+  d uuid;
+begin
+  select * into inv from public.invitations
+  where email = v_email and status = 'pending' and expires_at > now()
+  order by created_at desc limit 1;
+
+  insert into public.profiles (id, email, full_name, avatar_url, department_id, status)
+  values (
+    new.id, v_email,
+    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'),
+    new.raw_user_meta_data ->> 'avatar_url',
+    inv.department_id,
+    case when inv.id is not null or v_email like '%@leafs-underwear.com' then 'active' else 'deactivated' end
+  );
+
+  if inv.id is not null then
+    insert into public.user_roles (user_id, role_id, department_id, granted_by)
+    values (new.id, inv.role_id, inv.department_id, inv.invited_by);
+    foreach d in array inv.extra_department_ids loop
+      if d is distinct from inv.department_id then
+        insert into public.user_roles (user_id, role_id, department_id, granted_by)
+        values (new.id, inv.role_id, d, inv.invited_by) on conflict do nothing;
+      end if;
+    end loop;
+    update public.invitations set status = 'accepted', accepted_at = now() where id = inv.id;
+  end if;
+  return new;
+end;
+$$;
+
+-- 5. Invite links (no email needed): an admin copies a personal link; opening it signs the person in once.
+--    Only a hash of the token is stored; the link works for 14 days and one sign-in.
+alter table public.invitations add column if not exists link_token_hash text unique;
+alter table public.invitations add column if not exists link_used_at timestamptz;

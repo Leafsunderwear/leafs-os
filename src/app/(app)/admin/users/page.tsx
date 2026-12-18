@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { addRole, removeRole, revokeInvitation, setDepartment } from "../actions";
+import { addRole, createInviteLink, createSignInLink, removeRole, revokeInvitation, setDepartment } from "../actions";
 import { InviteForm } from "./invite-form";
 import { StatusButton } from "./status-button";
 import { ResendButton } from "./resend-button";
+import { LinkButton } from "./copy-link";
 import { Avatar, buttonClass, cn, inputClass, SectionLabel } from "@/components/ui/primitives";
 import { getAdminData } from "@/lib/data";
 import { getSession } from "@/lib/session";
@@ -39,6 +40,7 @@ export default async function UsersPage() {
                   sent {new Date(i.last_sent_at ?? i.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{(i.send_count ?? 1) > 1 ? ` (${i.send_count}×)` : ""}
                   {" · "}{new Date(i.expires_at) < new Date() ? <span className="text-danger">expired</span> : `expires ${new Date(i.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
                 </span>
+                {canManage && <LinkButton label="Copy invite link" make={createInviteLink.bind(null, i.id)} />}
                 {canManage && <ResendButton id={i.id} />}
                 {canManage && (
                   <form action={revokeInvitation.bind(null, i.id)}><button type="submit" className={buttonClass.ghost}>Revoke</button></form>
@@ -126,6 +128,7 @@ export default async function UsersPage() {
                       <div className="flex flex-col items-start gap-1.5">
                         <span className={`text-xs ${p.status === "active" ? "text-positive" : "text-danger"}`}>{p.status === "active" ? "Active" : "Deactivated"}</span>
                         {canManage && p.id !== session.profile.id && <StatusButton userId={p.id} status={p.status} />}
+                        {canManage && p.id !== session.profile.id && p.status === "active" && <LinkButton label="Sign-in link" make={createSignInLink.bind(null, p.id)} />}
                       </div>
                     </td>
                   </tr>

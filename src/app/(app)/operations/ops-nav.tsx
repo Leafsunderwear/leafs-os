@@ -12,8 +12,9 @@ export function OpsNav({ active, access, title, intro }: { active: OpsSection; a
   const ops = access.canAny(["ops.read", "ops.write"]);
   const items: { id: OpsSection; label: string; href: string; show: boolean }[] = [
     { id: "hubs", label: "Departments", href: "/operations", show: true },
-    { id: "wiki", label: "Wiki", href: "/wiki", show: access.canAnywhere("wiki.read") },
-    { id: "assets", label: "Assets", href: "/assets", show: access.canAnywhere("assets.read") },
+    // Company Wiki and Asset Library: for company-wide rights. Department roles (video editor, CS) only see their own hub.
+    { id: "wiki", label: "Wiki", href: "/wiki", show: ops || access.can("wiki.read") },
+    { id: "assets", label: "Assets", href: "/assets", show: ops || access.can("assets.read") },
     { id: "onboardings", label: "Onboardings", href: "/operations?tab=onboardings", show: ops },
     { id: "tools", label: "Tools & access", href: "/operations?tab=tools", show: ops },
   ];

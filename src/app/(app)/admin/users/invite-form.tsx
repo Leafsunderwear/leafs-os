@@ -2,13 +2,14 @@
 
 import { useActionState, useState } from "react";
 import { inviteUser, type AdminState } from "../actions";
+import { LinkBox } from "./copy-link";
 import { buttonClass, inputClass } from "@/components/ui/primitives";
 import type { Department, Role } from "@/lib/types";
 
 /** Role templates: picking a role fills in the department that role belongs to and says what they will see. */
-const TEMPLATES: Record<string, { dept?: string; sees: string }> = {
-  video_editor: { dept: "creative", sees: "Their own creatives (brief, versions, feedback, deadlines), the Wiki and brand assets. Nothing else." },
-  cs_agent: { dept: "customer-success", sees: "Their tasks, the Customer Success hub and Wiki, stock levels and product assets." },
+const TEMPLATES: Record<string, { dept?: string; extra?: string[]; sees: string }> = {
+  video_editor: { dept: "creative", extra: ["marketing"], sees: "Their own Home, Tasks, Calendar, projects of Creative and Marketing, their own creatives, the AI Studio and the Creative & video editors hub in Operations." },
+  cs_agent: { dept: "customer-success", sees: "Their own Home, Tasks, Calendar and the Customer Success hub in Operations." },
   freelancer: { sees: "Only the tasks and creatives assigned to them." },
   employee: { sees: "Projects of their department, creatives, the Wiki and campaigns (read)." },
   department_manager: { sees: "Everything of their department, including its budget and approvals." },
@@ -28,6 +29,8 @@ export function InviteForm({ roles, departments }: { roles: Role[]; departments:
   const [deptId, setDeptId] = useState(deptFor(firstRole?.id ?? ""));
   const role = roles.find((r) => r.id === roleId);
   const tpl = TEMPLATES[role?.key ?? ""];
+  const extra = (tpl?.extra ?? []).map((slug) => departments.find((d) => d.slug === slug)).filter((d): d is Department => !!d && d.id !== deptId);
+  const [delivery, setDelivery] = useState<"link" | "email">("link");
 
   return (
     <form action={action} className="flex flex-col gap-3 rounded-xl border border-line bg-bg-subtle p-4">
@@ -49,13 +52,19 @@ export function InviteForm({ roles, departments }: { roles: Role[]; departments:
             {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
-        <button type="submit" disabled={pending} className={buttonClass.primary}>{pending ? "Sending…" : "Send invitation"}</button>
+        <input type="hidden" name="extra_department_ids" value={extra.map((d) => d.id).join(",")} />
+        <input type="hidden" name="delivery" value={delivery} />
+        <button type="submit" disabled={pending} className={buttonClass.primary}>{pending ? "Working…" : delivery === "link" ? "Create invite link" : "Send email"}</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-4 text-xs text-ink-body" role="radiogroup" aria-label="How to invite">
+        <label className="flex items-center gap-1.5"><input type="radio" checked={delivery === "link"} onChange={() => setDelivery("link")} />Copy a personal link (send it yourself)</label>
+        <label className="flex items-center gap-1.5"><input type="radio" checked={delivery === "email"} onChange={() => setDelivery("email")} />Email (needs Resend set up)</label>
       </div>
       <p className="text-xs text-ink-body">
-        <span className="font-medium">{role?.name} will see: </span>{tpl?.sees ?? role?.description ?? ""}
-        <span className="text-ink-2"> They get an email with a sign-in link (valid 14 days) and can then sign in with that email address or Google.</span>
+        <span className="font-medium">{role?.name}{extra.length ? ` (also in ${extra.map((d) => d.name).join(", ")})` : ""} will see: </span>{tpl?.sees ?? role?.description ?? ""}
+        <span className="text-ink-2"> The link is valid 14 days and works once; after that they stay signed in on that device.</span>
       </p>
-      {state.message && <p role="status" className={`text-sm ${state.ok ? "text-positive" : "text-danger"}`}>{state.message}</p>}
+      {state.link ? <LinkBox state={state} /> : state.message && <p role="status" className={`text-sm ${state.ok ? "text-positive" : "text-danger"}`}>{state.message}</p>}
     </form>
   );
 }
