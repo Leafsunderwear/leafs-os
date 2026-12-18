@@ -14,12 +14,13 @@ export interface FormState {
 
 const PREVIEW: FormState = { ok: false, message: "Preview mode: nothing is saved." };
 const uuid = z.string().uuid();
-const optUuid = z.union([z.literal(""), z.null(), z.string().uuid()]).transform((v) => v || null);
-const optText = (max: number) => z.union([z.literal(""), z.null(), z.string().trim().max(max)]).transform((v) => v || null);
+// Fields that are not on the form arrive as undefined: treat them like empty.
+const optUuid = z.union([z.literal(""), z.null(), z.string().uuid()]).optional().transform((v) => v || null);
+const optText = (max: number) => z.union([z.literal(""), z.null(), z.string().trim().max(max)]).optional().transform((v) => v || null);
 const stage = z.enum(["idea", "brief", "production", "review", "approved", "live", "archived"]);
 const format = z.enum(["video", "static", "ugc", "carousel", "other"]);
 const channel = z.enum(["meta", "tiktok", "email", "website", "other"]);
-const dateOrEmpty = z.union([z.literal(""), z.null(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).transform((v) => v || null);
+const dateOrEmpty = z.union([z.literal(""), z.null(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).optional().transform((v) => v || null);
 
 function refresh(number?: number) {
   revalidatePath("/creative");
@@ -37,12 +38,12 @@ const createSchema = z.object({
   angle: optText(300),
   hook: optText(300),
   product: optText(200),
-  campaign_id: optUuid.optional(),
+  campaign_id: optUuid,
 });
 
 export async function createCreative(_prev: FormState, form: FormData): Promise<FormState> {
   const parsed = createSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  if (!parsed.success) { const i = parsed.error.issues[0]; return { ok: false, message: i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message }; }
   if (isPreview) return PREVIEW;
   const session = await getSession();
   const supabase = await createClient();
