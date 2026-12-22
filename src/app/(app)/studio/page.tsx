@@ -33,14 +33,13 @@ async function DashboardInner() {
         <div className="stack" style={{ gap: 8 }}>
           <span className="muted small" style={{ letterSpacing: ".06em", textTransform: "uppercase", fontWeight: 600 }}>The Unseen Standard®</span>
           <h1>What do you want to make?</h1>
-          <p className="muted">Pick what you want to make. Logos and product photos come from the Asset Library automatically.</p>
+          <p className="muted">An ad or a website image. Logos and product photos come from the Asset Library automatically.</p>
         </div>
-        <Link href="/studio/create" className="muted small">Advanced options →</Link>
       </div>
 
       <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="How it works">
         {[
-          ["1", "Pick what to make", "An ad, a product photo, a new background — or start from scratch."],
+          ["1", "Pick what to make", "An ad (recreate a reference or start from scratch) or a website image."],
           ["2", "Describe it", "Add a reference or a product. Nano Banana 3 makes the images; Claude checks them against the brand rules."],
           ["3", "Review and send", "Compare versions, ask for changes, then send the best one to Creative Management for approval."],
         ].map(([n, t, d]) => (

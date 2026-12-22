@@ -33,6 +33,8 @@ export interface Adaptation {
   icons: string;
   dropped: string[];
   aspect: "1:1" | "4:5" | "9:16";
+  /** How many LEAFS boxers the ad shows — mirrors how many products the reference shows (0–3). */
+  product_count: number;
 }
 
 export interface AdReview {
@@ -116,7 +118,8 @@ Return ONLY JSON:
  "palette": {"background": "#hex", "surface": "#hex", "text_on_background": "#hex", "text_on_surface": "#hex", "accent": "#hex", "notes": "which reference colour became which LEAFS colour"},
  "icons": "how icons/markers look in LEAFS colours (e.g. check marks in Leafs Green circles, crosses in muted grey), or ''",
  "dropped": ["anything from the reference we deliberately did not carry over, and why"],
- "aspect": "1:1" | "4:5" | "9:16" — closest to the reference
+ "aspect": "1:1" | "4:5" | "9:16" — closest to the reference,
+ "product_count": 0-3 — how many LEAFS boxer briefs to show: one per product the reference shows for ITS OWN brand (the competitor/"others" item does not count), max 3
 }`;
   const a = await claudeJson<Partial<Adaptation>>([await jpeg(args.reference), { type: "text", text }], 2500);
   return {
@@ -138,6 +141,7 @@ Return ONLY JSON:
     icons: a.icons ?? "",
     dropped: a.dropped ?? [],
     aspect: (["1:1", "4:5", "9:16"] as const).includes(a.aspect as "1:1") ? (a.aspect as Adaptation["aspect"]) : "4:5",
+    product_count: Math.max(0, Math.min(3, Math.round(Number(a.product_count ?? 1)))) || 0,
   };
 }
 

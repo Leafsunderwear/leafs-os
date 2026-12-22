@@ -788,9 +788,9 @@ async function runRecreateAd(jobId: string, b: Brief, step: StepFn, skip: (d: st
   if (!claudeConfigured()) throw new Error("Recreating an ad needs the Claude API (ANTHROPIC_API_KEY) to read and translate the reference.");
   if (photoFallback) qa.push({ id: "photos", label: "Product photos", kind: "creative", result: "warn", detail: "No photo in Assets is filed under the chosen colour, so other product photos were used as reference. Set the colour on the photo in Assets for an exact match." });
 
-  const count = b.ad.product_count;
+  // How many boxers follows the reference (decided in the translation step); here only the colours are known.
   const colors = b.product_ids.map((id) => PRODUCTS.find((p) => p.id === id)?.label.replace("LEAFS Boxer — ", "").toLowerCase()).filter((c): c is string => !!c);
-  const productLine = count > 0 ? `${count} LEAFS men's bamboo boxer brief${count > 1 ? "s" : ""}${colors.length ? ` in ${colors.join(" and ")}` : ""}` : "no product (typographic ad)";
+  const productLine = `LEAFS men's bamboo boxer briefs${colors.length ? ` in ${colors.join(" and ")}` : ""} — as many as the reference shows of its own product (max 3)`;
   const userCopy = { headline: b.text_overlay.headline, subline: b.text_overlay.subline, proof: b.ad.proof_line, cta: b.text_overlay.cta };
   const feedback = b.ad.instructions.trim();
   const prevJob = Object.values(read().jobs)
@@ -826,6 +826,7 @@ async function runRecreateAd(jobId: string, b: Brief, step: StepFn, skip: (d: st
       return a;
     });
   }
+  const count = typeof adaptation.product_count === "number" ? adaptation.product_count : b.ad.product_count;
   qa.push({ id: "adaptation", label: "Translated to LEAFS", kind: "creative", result: "info", detail: `${adaptation.ad_type}: ${adaptation.idea}` });
   qa.push({ id: "adapted_copy", label: "Copy (reference → LEAFS)", kind: "creative", result: "info", detail: adaptation.elements.map((e) => `${e.reference ? `“${e.reference}” → ` : ""}“${e.leafs}”`).join(" · ") || "No text" });
   if (adaptation.palette.notes) qa.push({ id: "palette", label: "Colours", kind: "creative", result: "info", detail: adaptation.palette.notes });

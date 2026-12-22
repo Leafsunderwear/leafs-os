@@ -37,7 +37,7 @@ export const QUICK_TASKS: QuickTask[] = [
   {
     id: "ad",
     title: "Create Ad",
-    description: "Product + headline + CTA in 9:16, 4:5 and 1:1",
+    description: "Recreate a reference ad in LEAFS style, or build one from scratch — 9:16, 4:5 and 1:1",
     icon: P.ad,
     creativeType: "ads.recreate_reference_ad",
     operation: "ad_layout",
@@ -96,8 +96,8 @@ export const QUICK_TASKS: QuickTask[] = [
   },
   {
     id: "product",
-    title: "New Product Image",
-    description: "Studio or lifestyle photo of the boxers",
+    title: "New Website Image",
+    description: "Product, studio or lifestyle image of the boxers for the website and product pages",
     icon: P.product,
     creativeType: "generation.generate_lifestyle_product_image",
     operation: "generate_image",

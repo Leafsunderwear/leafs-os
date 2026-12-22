@@ -22,6 +22,7 @@ describe("recreate a reference ad", async () => {
     icons: "checks in Leafs Green",
     dropped: ["SPF claim"],
     aspect: "4:5" as const,
+    product_count: 1,
   };
 
   it("puts the exact LEAFS copy, palette and product rules in the image prompt — and none of their text", () => {

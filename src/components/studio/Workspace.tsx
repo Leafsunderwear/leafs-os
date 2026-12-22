@@ -1,6 +1,6 @@
 "use client";
 import { SendToReview } from "./SendToReview";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   DIMENSION_PRESETS, INTENDED_USES, OPERATIONS, OUTPUT_FORMATS, POSITIONS, POSITION_LABEL, PRODUCTS,
@@ -1224,17 +1224,23 @@ function OutputDims({ form, setNested, showMethod, err }: { form: Form; setNeste
 
 type Idea = { direction: string; style: "any" | "studio" | "lifestyle"; count: number };
 /** Which products go in the ad, and how many. */
-function ProductPicker({ form, setForm, counts, err }: { form: Form; setForm: React.Dispatch<React.SetStateAction<Form>>; counts: Record<string, number>; err?: React.ReactNode }) {
-  const n = form.ad.product_count;
+function ProductPicker({ form, setForm, counts, err, colorsOnly }: { form: Form; setForm: React.Dispatch<React.SetStateAction<Form>>; counts: Record<string, number>; err?: React.ReactNode; colorsOnly?: boolean }) {
+  // Recreating an ad: the reference decides how many boxers; only the colour is chosen here.
+  const n = colorsOnly ? Math.max(1, form.ad.product_count) : form.ad.product_count;
+  useEffect(() => {
+    if (colorsOnly && (form.ad.product_count === 0 || !form.product_ids.length)) {
+      setForm((f) => ({ ...f, ad: { ...f.ad, product_count: Math.max(1, f.ad.product_count) }, product_ids: f.product_ids.length ? f.product_ids : ["boxer_black"] }));
+    }
+  }, [colorsOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <div className="seg">
+      {!colorsOnly && <div className="seg">
         {[0, 1, 2, 3].map((k) => (
           <button key={k} className={n === k ? "on" : ""} onClick={() => setForm((f) => ({ ...f, ad: { ...f.ad, product_count: k }, product_ids: k === 0 ? [] : f.product_ids.length ? f.product_ids : ["boxer_black"] }))}>
             {k === 0 ? "None" : k}
           </button>
         ))}
-      </div>
+      </div>}
       {n > 0 && (
         <div className="chips">
           {PRODUCTS.map((p) => {
@@ -1351,7 +1357,9 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
         </Step>
       )}
 
-      <Step n={step()} title="Product in the ad" hint="How many boxers, and which colours.">{productPicker}</Step>
+      {mode === "recreate"
+        ? <Step n={step()} title="Product in the ad" hint="Which colour(s). How many boxers follows the reference ad.">{isValidElement<{ colorsOnly?: boolean }>(productPicker) ? cloneElement(productPicker, { colorsOnly: true }) : productPicker}</Step>
+        : <Step n={step()} title="Product in the ad" hint="How many boxers, and which colours.">{productPicker}</Step>}
 
       {ai ? (
         <>
