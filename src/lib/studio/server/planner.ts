@@ -129,9 +129,10 @@ export function ruleBasedPrompt(b: Brief) {
       : b.instructions.trim(),
     isRemoval ? "" : b.additional_instructions.trim(),
     keep.length ? `Keep unchanged: ${keep.join(", ")}.` : "",
-    `Style: ${STYLE_LABEL[b.style]}, premium and minimal, clean natural lighting, lots of negative space, no busy decoration.`,
-    b.realism === "match_original" ? "Match the original photo's lighting, perspective, grain and color exactly." : `Realism: ${b.realism}.`,
-    b.product_ids.length ? "The LEAFS boxer briefs must match the product reference photos exactly: same cut, fabric color, waistband print and front pouch seam." : "",
+    `Style: ${b.style === "leafs_default" ? "premium photography" : STYLE_LABEL[b.style]}, minimal, clean natural lighting, lots of negative space, no busy decoration.`,
+    "Colors: neutral and natural (white, light grey, warm off-white, natural materials) unless the instructions name a color. No green background, green tint or green set unless explicitly requested.",
+    b.realism === "match_original" ? "Match the original photo's lighting, perspective and grain. Change only what the instructions ask for." : `Realism: ${b.realism}.`,
+    b.product_ids.length ? "The LEAFS boxer briefs must match the product reference photos exactly: same cut, fabric color, waistband print and front pouch seam. Use the reference photos only for the product itself: do not copy their background, set or lighting." : "",
     "LEAFS is a men's underwear brand name — do not add leaves, plants or foliage unless explicitly requested.",
     "No text, no watermarks, no extra logos.",
   ];
@@ -165,7 +166,9 @@ export async function buildPlan(b: Brief, sourceImage?: Buffer): Promise<Product
         const r = await planWithClaude({
           briefJson: JSON.stringify(b),
           operationLabel: op.label,
-          brandRules: rules.map((x) => x.rule),
+          // Palette, logo and typography rules are for graphic layouts (logo and text are added
+          // deterministically afterwards). Sent to an image model they turn every photo green.
+          brandRules: rules.filter((x) => !["Color", "Logo", "Typography"].includes(x.group)).map((x) => x.rule),
           preservation: op.preservation,
           image: sourceImage,
         });

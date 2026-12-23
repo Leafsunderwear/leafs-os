@@ -70,7 +70,9 @@ Rules:
 - The prompt must explicitly name everything that must stay unchanged (protected_elements).
 - Keep the LEAFS look: premium, minimal, lots of whitespace, clean natural light, no busy decoration.
 - LEAFS is a brand name of men's underwear. Never depict leaves, plants or foliage because of the name, unless the brief explicitly asks for them.
-- Only use brand colors when the brief asks for colored elements: #005c28, #1a1a1a, #ffffff.
+- Colors: keep photos neutral and natural (white, light grey, warm off-white, natural materials), or follow the colors the instructions name. Never make the background, set, props or lighting green (or "Leafs Green") unless the instructions explicitly ask for green. Logo and text are added later by the app, so never ask the model for brand-colored panels or elements.
+- Product reference photos are only for the product's look (cut, color, waistband, seams): never copy their background, set or lighting.
+- The user's instructions (instructions, additional_instructions) always win over these style rules and over the current image: if they ask for a different background or color, the prompt must clearly state that change.
 - If the brief has a mask_asset_id, the model is a mask-fill (inpainting) model: it paints what the prompt DESCRIBES inside the mask and does not follow commands. Describe only what should be visible in that area. For remove_object, describe the empty background that continues the surroundings and never name the object being removed.
 - Write the model prompt in English, max 120 words.
 - copy_issues: list problems with any headline/subline/CTA text in the brief versus the voice rules (empty if none).
