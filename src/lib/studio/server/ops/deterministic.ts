@@ -155,6 +155,39 @@ export function hexLuminance(hex: string) {
   return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
 }
 
+/**
+ * Logo files without transparency (JPG, or PNG with a solid white/green box) would be pasted as a
+ * block. Make the solid background transparent (color sampled from the corners, soft edges) and
+ * trim the empty margin so the size setting applies to the logo itself. Colors are not changed.
+ */
+export async function cleanLogo(logo: Buffer): Promise<Buffer> {
+  const img = sharp(logo).ensureAlpha();
+  const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+  const { width: w, height: h } = info;
+  const px = (x: number, y: number) => { const i = (y * w + x) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
+  const corners = [px(0, 0), px(w - 1, 0), px(0, h - 1), px(w - 1, h - 1)];
+  const hasTransparency = corners.some((c) => c[3] < 250);
+  let out: Buffer = logo;
+  if (!hasTransparency) {
+    const bg = [0, 1, 2].map((k) => corners.reduce((t, c) => t + c[k], 0) / 4);
+    const uniform = corners.every((c) => Math.hypot(c[0] - bg[0], c[1] - bg[1], c[2] - bg[2]) < 24);
+    if (uniform) {
+      const lo = 18, hi = 70; // distance from the background color: below lo = transparent, above hi = solid
+      for (let i = 0; i < data.length; i += 4) {
+        const d = Math.hypot(data[i] - bg[0], data[i + 1] - bg[1], data[i + 2] - bg[2]);
+        const a = d <= lo ? 0 : d >= hi ? 1 : (d - lo) / (hi - lo);
+        data[i + 3] = Math.round(data[i + 3] * a);
+      }
+      out = await sharp(data, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
+    }
+  }
+  try {
+    return await sharp(out).trim({ threshold: 1 }).png().toBuffer();
+  } catch {
+    return sharp(out).png().toBuffer();
+  }
+}
+
 export async function addLogo(
   buf: Buffer,
   logos: { on_light?: Buffer; on_dark?: Buffer },
@@ -165,7 +198,7 @@ export async function addLogo(
   const targetW = Math.round((m.width * opts.scale) / 100);
   const probe = logos.on_light ?? logos.on_dark;
   if (!probe) throw new Error("No logo uploaded. Add the official logo files on the Brand rules tab.");
-  const pm = await meta(probe);
+  const pm = await meta(await cleanLogo(probe));
   const targetH = Math.round((pm.height / pm.width) * targetW);
   const { left, top } = place(opts.position, m.width, m.height, targetW, targetH, margin);
   let variant = opts.variant;
@@ -173,7 +206,7 @@ export async function addLogo(
     const lum = await regionLuminance(buf, left, top, targetW, targetH);
     variant = lum > 0.35 ? "on_light" : "on_dark";
   }
-  const logo = logos[variant as "on_light" | "on_dark"] ?? probe;
+  const logo = await cleanLogo(logos[variant as "on_light" | "on_dark"] ?? probe);
   // Resize proportionally only — never stretch, recolor or redraw (brand rule logo.integrity).
   const resized = await sharp(logo).resize({ width: targetW }).png().toBuffer();
   const out = await sharp(buf).composite([{ input: resized, left, top }]).png().toBuffer();
