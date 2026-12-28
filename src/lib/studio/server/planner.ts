@@ -147,7 +147,7 @@ export async function buildPlan(b: Brief, sourceImage?: Buffer): Promise<Product
   const steps = toolSteps(b);
   const usesAi = steps.some((s) => s.engine === "ai");
   const limitations: string[] = [op.preservation];
-  const missing = BRAND_RULES.filter((r) => r.status === "missing" && r.group === "Photography");
+  const missing = BRAND_RULES.filter((r) => r.status === "missing" && r.id === "photo.style");
   if (missing.length) limitations.push("The brandbook does not define a photography style yet — style follows the general premium/minimal rules only.");
   if (!usesAi) limitations.push("Fully deterministic — no AI model involved.");
 

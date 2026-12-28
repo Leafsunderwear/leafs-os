@@ -36,13 +36,13 @@ export const BRAND_RULES: BrandRule[] = [
   { id: "logo.versions", group: "Logo", rule: "Two approved logo versions: white on Leafs Green, Midnight Black on white. Always use the version with the highest contrast.", status: "confirmed", scopes: ["all"], source: "p.5–6" },
   { id: "logo.clearspace", group: "Logo", rule: "Maintain clear space around the logo.", status: "confirmed", scopes: ["all"], source: "p.5" },
   { id: "logo.integrity", group: "Logo", rule: "Never stretch, recolor, distort or recreate the logo, typography or official brand elements.", status: "confirmed", scopes: ["all"], source: "p.12–13" },
-  { id: "logo.measure", group: "Logo", rule: "Exact clear-space and minimum-size measurements.", status: "missing", scopes: ["all"], source: "—" },
+  { id: "logo.measure", group: "Logo", rule: "When an image has a logo, it must be clearly visible and legible. Size and clear space are decided per image; there are no fixed measurements.", status: "confirmed", scopes: ["all"], source: "Mitch, Dec 2026" },
 
   { id: "design.minimal", group: "Design", rule: "Premium and minimal: lots of whitespace, remove unnecessary elements, clean and natural — an Apple / Dyson-like feel.", status: "confirmed", scopes: ["all"], source: "p.12" },
   { id: "design.purpose", group: "Design", rule: "Every visual element must support the message.", status: "confirmed", scopes: ["all"], source: "p.12" },
   { id: "design.no_overdesign", group: "Design", rule: "No busy layouts, excessive effects, unnecessary graphics or decorative elements.", status: "confirmed", scopes: ["all"], source: "p.12" },
   { id: "photo.quality", group: "Photography", rule: "No low-quality, heavily edited or off-brand photography.", status: "confirmed", scopes: ["photo", "website", "ads", "email", "social"], source: "p.12" },
-  { id: "photo.style", group: "Photography", rule: "Image / photography style.", status: "missing", scopes: ["photo"], source: "p.9 (awaiting research)" },
+  { id: "photo.style", group: "Photography", rule: "No fixed photography style: follow the instructions and the reference image for each image. Only apply hard style criteria when the instructions ask for them.", status: "confirmed", scopes: ["photo"], source: "Mitch, Dec 2026" },
   { id: "photo.examples", group: "Photography", rule: "Good use of photography examples.", status: "missing", scopes: ["photo"], source: "p.12 (pending)" },
   { id: "pack.design", group: "Applications", rule: "Packaging design and brand applications.", status: "missing", scopes: ["all"], source: "p.10 (pending)" },
 
