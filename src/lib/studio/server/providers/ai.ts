@@ -34,7 +34,9 @@ export async function fitForFal(images: string[]): Promise<string[]> {
 // Image generation/editing with automatic fallback when a model's content filter blocks the request.
 
 export function isContentPolicy(e: unknown) {
-  return /content_policy_violation|content checker|model_moderated/i.test((e as Error)?.message ?? "");
+  // no_media_generated: Nano Banana returns nothing, mostly because its safety filter refused
+  // (e.g. underwear on a model, or "remove the watermark"). Treat it like a block: try FLUX.
+  return /content_policy_violation|content checker|model_moderated|no_media_generated/i.test((e as Error)?.message ?? "");
 }
 
 const BLOCKED_BOTH =
