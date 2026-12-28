@@ -84,13 +84,25 @@ Return ONLY JSON:
   const res = await fetch(`${process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"}/v1/messages`, {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1200, messages: [{ role: "user", content }] }),
+    // 1200 tokens was too little: the answer got cut off mid-JSON ("Unexpected end of JSON input").
+    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 3000, messages: [{ role: "user", content }] }),
   });
   if (!res.ok) throw await claudeError(res);
-  const data = (await res.json()) as { content: { type: string; text?: string }[] };
-  const text = data.content.filter((c) => c.type === "text").map((c) => c.text).join("");
-  const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-  const parsed = JSON.parse(json) as Partial<ClaudePlanResult>;
+  const data = (await res.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
+  const text = (data.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("");
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) {
+    if (data.stop_reason === "max_tokens") throw new Error("Claude's answer was cut off (too long)");
+    if (data.stop_reason === "refusal") throw new Error("Claude declined to plan this image");
+    throw new Error(`Claude did not return a plan (${data.stop_reason ?? "no reason given"})`);
+  }
+  let parsed: Partial<ClaudePlanResult>;
+  try {
+    parsed = JSON.parse(text.slice(start, end + 1)) as Partial<ClaudePlanResult>;
+  } catch {
+    throw new Error(`Claude's plan could not be read${data.stop_reason === "max_tokens" ? " (answer cut off)" : ""}`);
+  }
   return {
     scene_analysis: parsed.scene_analysis ?? "",
     model_prompt: parsed.model_prompt ?? "",

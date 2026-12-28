@@ -1051,7 +1051,7 @@ export function Workspace({
           <div className="stack">
             <h3>Plan</h3>
             <p className="small">{shownJob.plan.summary}</p>
-            <span className="muted small">Planned by {shownJob.plan.plannedBy === "claude" ? "Claude" : "rules (Claude API not connected)"}</span>
+            <span className="muted small">Planned by {shownJob.plan.plannedBy === "claude" ? "Claude" : shownJob.plan.limitations.some((l) => l.startsWith("Claude planning unavailable")) ? "rules (Claude planning failed — see Plan)" : "rules (Claude API not connected)"}</span>
             {shownJob.plan.limitations.length > 0 && (
               <ul className="small muted" style={{ margin: 0, paddingLeft: 16, lineHeight: 1.5 }}>
                 {shownJob.plan.limitations.map((l) => <li key={l}>{l}</li>)}
