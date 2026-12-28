@@ -3,6 +3,7 @@ import { BriefSchema } from "@/lib/studio/shared/brief";
 import { read } from "@/lib/studio/server/store";
 import { startJob } from "@/lib/studio/server/jobs";
 import { studio } from "@/lib/studio/server/guard";
+import { logoIntent } from "@/lib/studio/server/logo-intent";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -55,6 +56,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (p.brief.production_mode === "create_new" && inputAssetId && merged.editing_operation === "generate_image") {
     merged.editing_operation = "custom_edit";
     merged.creative_type = "photo.custom_photo_editing_request";
+  }
+  // "Put the logo on it": place the official logo file instead of letting the AI draw one.
+  const intent = logoIntent(String(merged.instructions ?? ""));
+  if (intent.wanted) {
+    const logo = { ...(merged.logo as object), enabled: true, ...(intent.position ? { position: intent.position } : {}) };
+    if (intent.logoOnly) {
+      Object.assign(merged, { logo, editing_operation: "add_logo", creative_type: "photo.custom_photo_editing_request", production_mode: "edit_existing", instructions: "" });
+    } else {
+      Object.assign(merged, {
+        logo,
+        instructions: intent.rest,
+        additional_instructions: [String(merged.additional_instructions ?? ""), "Do not draw any logo or brand-name lettering; the official logo is placed afterwards. Keep the boxer's own waistband print as it is."].filter(Boolean).join(" "),
+      });
+    }
   }
   const parsed = BriefSchema.safeParse(merged);
   if (!parsed.success) {

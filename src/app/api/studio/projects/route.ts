@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { BriefSchema } from "@/lib/studio/shared/brief";
+import { logoIntent } from "@/lib/studio/server/logo-intent";
 import { mutate, newId, read } from "@/lib/studio/server/store";
 import { startJob } from "@/lib/studio/server/jobs";
 import { studio } from "@/lib/studio/server/guard";
@@ -34,6 +35,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Brief is not valid", issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) }, { status: 422 });
   }
   const brief = parsed.data;
+  // "With the logo": the app places the official logo file; the image model must not draw one.
+  if (brief.editing_operation !== "ad_layout") {
+    const intent = logoIntent(brief.instructions);
+    if (intent.wanted && !intent.logoOnly) {
+      brief.logo = { ...brief.logo, enabled: true, ...(intent.position ? { position: intent.position } : {}) };
+      brief.instructions = intent.rest;
+      brief.additional_instructions = [brief.additional_instructions, "Do not draw any logo or brand-name lettering; the official logo is placed afterwards. Keep the boxer's own waistband print as it is."].filter(Boolean).join(" ");
+    }
+  }
   const refIds = [...brief.source_asset_ids, ...brief.reference_asset_ids, ...(brief.mask_asset_id ? [brief.mask_asset_id] : []), ...(brief.ad.reference_ad_asset_id ? [brief.ad.reference_ad_asset_id] : [])];
   return studio({ assetIds: refIds }, async () => {
   const db = read();
