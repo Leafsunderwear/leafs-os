@@ -134,7 +134,9 @@ export function ruleBasedPrompt(b: Brief) {
     b.realism === "match_original" ? "Match the original photo's lighting, perspective and grain. Change only what the instructions ask for." : `Realism: ${b.realism}.`,
     b.product_ids.length ? "The LEAFS boxer briefs must match the product reference photos exactly: same cut, fabric color, waistband print and front pouch seam. Use the reference photos only for the product itself: do not copy their background, set or lighting." : "",
     "LEAFS is a men's underwear brand name — do not add leaves, plants or foliage unless explicitly requested.",
-    "No text, no watermarks, no extra logos.",
+    b.production_mode === "create_new" && b.editing_operation === "generate_image"
+      ? "No text, no watermarks, no extra logos."
+      : "Keep all existing text, numbers, icons and graphics in the image exactly as they are (same words, font, size and position). Add no new text, watermarks or extra logos.",
   ];
   return parts.filter(Boolean).join(" ");
 }

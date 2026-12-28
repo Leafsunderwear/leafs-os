@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { BriefSchema } from "@/lib/studio/shared/brief";
 import { logoIntent } from "@/lib/studio/server/logo-intent";
+import { wantsEditOfReference } from "@/lib/studio/server/edit-intent";
 import { mutate, newId, read } from "@/lib/studio/server/store";
 import { startJob } from "@/lib/studio/server/jobs";
 import { studio } from "@/lib/studio/server/guard";
@@ -35,6 +36,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Brief is not valid", issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) }, { status: 422 });
   }
   const brief = parsed.data;
+  // One uploaded image + "keep it the same / only change X" means: edit that image, not make a new one.
+  if (
+    brief.editing_operation === "generate_image" &&
+    brief.source_asset_ids.length === 0 &&
+    brief.reference_asset_ids.length === 1 &&
+    wantsEditOfReference(brief.instructions)
+  ) {
+    brief.source_asset_ids = [brief.reference_asset_ids[0]];
+    brief.reference_asset_ids = [];
+    brief.production_mode = "edit_existing";
+    brief.editing_operation = "custom_edit";
+    brief.creative_type = "photo.custom_photo_editing_request";
+    brief.product_ids = []; // never paint a LEAFS boxer into someone's existing image
+  }
   // "With the logo": the app places the official logo file; the image model must not draw one.
   if (brief.editing_operation !== "ad_layout") {
     const intent = logoIntent(brief.instructions);

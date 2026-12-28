@@ -579,6 +579,26 @@ export function Workspace({
         </div>
         )}
 
+        {simple && !isRevision && task?.id === "product" && (
+          <div className="field">
+            <span className="label">What do you want?</span>
+            <div className="seg">
+              <button className={form.production_mode === "create_new" ? "on" : ""} onClick={() => {
+                setSource(undefined);
+                setForm((f) => ({ ...f, production_mode: "create_new", editing_operation: "generate_image", creative_type: "generation.generate_lifestyle_product_image", product_ids: f.product_ids.length ? f.product_ids : ["boxer_black"] }));
+              }}>Make a new image</button>
+              <button className={form.production_mode === "edit_existing" ? "on" : ""} onClick={() => {
+                setForm((f) => ({ ...f, production_mode: "edit_existing", editing_operation: "custom_edit", creative_type: "photo.custom_photo_editing_request", product_ids: [] }));
+              }}>Edit my image</button>
+            </div>
+            <p className="muted small">
+              {form.production_mode === "edit_existing"
+                ? "Your image stays the same — only what you describe changes. Text in the image is kept."
+                : "Makes a brand-new image. An uploaded image is only used as inspiration."}
+            </p>
+          </div>
+        )}
+
         {type && (
           <>
             {simple ? (
@@ -653,7 +673,7 @@ export function Workspace({
                 <label key={p.id} className="check">
                   <input type="checkbox" checked={form.product_ids.includes(p.id)} onChange={(e) => set("product_ids", e.target.checked ? [...form.product_ids, p.id] : form.product_ids.filter((x) => x !== p.id))} />
                   <span>{p.label}</span>
-                  <span className="muted small" style={{ marginLeft: "auto" }}>{productRefCount[p.id] ? `${Math.min(3, productRefCount[p.id])} photo${productRefCount[p.id] > 1 ? "s" : ""} sent as reference` : "no photos — add on Products"}</span>
+                  <span className="muted small" style={{ marginLeft: "auto" }}>{productRefCount[p.id] ? `${Math.min(5, productRefCount[p.id])} photo${productRefCount[p.id] > 1 ? "s" : ""} sent as reference` : "no photos — add on Products"}</span>
                 </label>
               ))}
               <Err p="product_ids" />
