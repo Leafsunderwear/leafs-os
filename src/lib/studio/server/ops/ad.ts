@@ -2,7 +2,7 @@ import "server-only";
 import sharp, { type OverlayOptions } from "sharp";
 import { BRAND_COLORS } from "../../shared/brand";
 import type { AdLayout } from "../../shared/catalog";
-import { meta, regionLuminance, contrastRatio, hexLuminance, fontFamily } from "./deterministic";
+import { meta, regionLuminance, contrastRatio, hexLuminance, fontFamily, fontFileFor } from "./deterministic";
 
 // Deterministic ad composition: brand background + product cutout + official logo + Mont text.
 
@@ -62,7 +62,7 @@ function esc(s: string) {
 
 async function textImg(markup: string, px: number, width: number, align: Align, fontfile?: string) {
   const b = await sharp({
-    text: { text: markup, font: `${fontFamily(fontfile)} ${px}px`, fontfile, width, align, rgba: true, dpi: 72, spacing: Math.round(px * 0.12) },
+    text: { text: markup, font: `${fontFamily(fontfile)} ${px}px`, fontfile: fontFileFor(fontfile, markup.includes('font_weight="bold"')), width, align, rgba: true, dpi: 72, spacing: Math.round(px * 0.12) },
   })
     .png()
     .toBuffer();

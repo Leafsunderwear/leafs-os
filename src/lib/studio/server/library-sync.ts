@@ -58,7 +58,7 @@ export async function syncLibraryProductPhotos(): Promise<{ added: number }> {
  * other approved product photo is used (the prompt still names the colour) so a job never fails
  * just because a photo was not sorted.
  */
-export function productPhotosFor(productIds: string[], perProduct = 3): { ids: string[]; fallback: boolean } {
+export function productPhotosFor(productIds: string[], perProduct = 5): { ids: string[]; fallback: boolean } {
   const all = Object.values(read().assets)
     .filter((a) => a.kind === "product_ref" && !a.archived)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));

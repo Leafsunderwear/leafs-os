@@ -43,11 +43,23 @@ function brandLogos() {
   return { on_light: latest("on_light"), on_dark: latest("on_dark") };
 }
 
-/** Uploaded Mont, or the bundled free look-alike Montserrat (OFL) until Mont is uploaded. */
-const FALLBACK_FONT = path.join(process.cwd(), "studio-seed", "fonts", "Montserrat-Variable.ttf");
-async function brandFontPath(): Promise<string | undefined> {
-  const f = Object.values(read().assets).filter((a) => a.kind === "brand_font" && !a.archived).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  if (f) return filePath(f.id);
+/**
+ * Font per image: Manrope (default for images and ads, bundled, OFL) or Mont (the website font).
+ * An uploaded font file wins; Mont falls back to the free look-alike Montserrat until it is uploaded.
+ */
+const FONTS_DIR = path.join(process.cwd(), "studio-seed", "fonts");
+const BUNDLED_MANROPE = path.join(FONTS_DIR, "Manrope_400Regular.ttf");
+const FALLBACK_FONT = path.join(FONTS_DIR, "Montserrat-Variable.ttf");
+async function brandFontPath(choice: "manrope" | "mont" = "manrope"): Promise<string | undefined> {
+  const fonts = Object.values(read().assets).filter((a) => a.kind === "brand_font" && !a.archived).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const isManrope = (a: (typeof fonts)[number]) => /manrope/i.test(a.filename);
+  if (choice === "manrope") {
+    const up = fonts.find(isManrope);
+    if (up) return filePath(up.id);
+    if (fs.existsSync(BUNDLED_MANROPE)) return BUNDLED_MANROPE;
+  }
+  const mont = fonts.find((a) => !isManrope(a));
+  if (mont) return filePath(mont.id);
   return fs.existsSync(FALLBACK_FONT) ? FALLBACK_FONT : undefined;
 }
 const usingFallbackFont = (p?: string) => !p || p === FALLBACK_FONT;
@@ -106,7 +118,7 @@ async function runJob(jobId: string) {
     productRefIds = p.ids;
     photoFallback = p.fallback;
   }
-  const refIds = [...new Set([...b.reference_asset_ids, ...productRefIds])].slice(0, 8);
+  const refIds = [...new Set([...b.reference_asset_ids, ...productRefIds])].slice(0, 10);
   const refs = await Promise.all(refIds.map(async (id) => D.normalize(await readAssetBuffer(id))));
 
   await updateJob(jobId, (j) => {
@@ -285,7 +297,7 @@ async function runJob(jobId: string) {
 
   // ---- overlays, sizing, encoding --------------------------------------------
   const logoAssets = brandLogos();
-  const fontPath = await brandFontPath();
+  const fontPath = await brandFontPath(b.text_overlay.font);
   const needLogo = b.logo.enabled || op.id === "add_logo";
   const t = b.text_overlay;
   const needText = op.id === "add_text" || !!(t.headline.trim() || t.cta.trim());
@@ -650,7 +662,7 @@ async function runAdJob(jobId: string, b: Brief, step: StepFn, skip: (d: string)
   const logoBufs: { on_light?: Buffer; on_dark?: Buffer } = {};
   if (logos.on_light) logoBufs.on_light = await readAssetBuffer(logos.on_light.id);
   if (logos.on_dark) logoBufs.on_dark = await readAssetBuffer(logos.on_dark.id);
-  const fontPath = await brandFontPath();
+  const fontPath = await brandFontPath(b.text_overlay.font);
   const formats = AD_FORMATS.filter((f) => b.ad.formats.includes(f.id));
   const composed = await step(async () => {
     const res: { buf: Buffer; format: (typeof formats)[number]; variation: number; info: Awaited<ReturnType<typeof composeAd>> }[] = [];

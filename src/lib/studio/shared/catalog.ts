@@ -411,7 +411,7 @@ export const POSITION_LABEL: Record<Position, string> = {
 };
 
 export const PRODUCTS = [
-  { id: "boxer_green", label: "LEAFS Boxer — Green", note: "Green on current sample photos is not the final product color" },
+  { id: "boxer_green", label: "LEAFS Boxer — Green", note: "" },
   { id: "boxer_black", label: "LEAFS Boxer — Black", note: "Black panel on black variant" },
 ] as const;
 

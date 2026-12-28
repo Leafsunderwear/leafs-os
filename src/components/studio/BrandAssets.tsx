@@ -25,7 +25,7 @@ export function BrandAssets({ onLight, onDark, font }: { onLight?: Asset; onDark
       <div className="card stack">
         <strong>Typography — Mont</strong>
         <div className="proj-thumb" style={{ borderRadius: 8, aspectRatio: "3/1", fontFamily: "Mont", fontSize: 28, fontWeight: 700 }}>
-          {font ? "The Unseen Standard" : <span className="muted small" style={{ fontFamily: "inherit" }}>Not uploaded — free look-alike Montserrat is used</span>}
+          {font ? "The Unseen Standard" : <span className="muted small" style={{ fontFamily: "inherit" }}>Manrope is built in (default for images). Upload Mont for images in the website font — until then Montserrat stands in</span>}
         </div>
         <Uploader kind="brand_font" accept=".ttf,.otf" label={font ? "Replace font" : "Upload Mont (.ttf / .otf)"} hint="Used for headlines & CTA in images" onUploaded={refresh} />
       </div>

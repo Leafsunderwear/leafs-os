@@ -41,7 +41,7 @@ export function toolSteps(b: Brief): ProductionPlan["steps"] {
         s.push({ tool: FAL_MODELS.backgroundRemoval.id, purpose: "Cut out the product", engine: "ai" });
       }
     }
-    s.push({ tool: "compose.ad", purpose: b.ad.style !== "studio" ? `Compose ${b.ad.formats.length} format(s): photo, logo, Mont text, CTA` : `Compose ${b.ad.formats.length} format(s): brand background, logo, Mont text, CTA`, engine: "deterministic" });
+    s.push({ tool: "compose.ad", purpose: b.ad.style !== "studio" ? `Compose ${b.ad.formats.length} format(s): photo, logo, ${b.text_overlay.font === "mont" ? "Mont" : "Manrope"} text, CTA` : `Compose ${b.ad.formats.length} format(s): brand background, logo, ${b.text_overlay.font === "mont" ? "Mont" : "Manrope"} text, CTA`, engine: "deterministic" });
     s.push({ tool: `encode.${b.output.format}`, purpose: `Export ${b.output.format.toUpperCase()} (${b.output.quality})`, engine: "deterministic" });
     s.push({ tool: "qa.checks", purpose: "Technical quality checks", engine: "deterministic" });
     return s;
@@ -64,7 +64,7 @@ export function toolSteps(b: Brief): ProductionPlan["steps"] {
     case "optimize_export":
       break;
     case "add_text":
-      s.push({ tool: "render.text", purpose: "Render headline/CTA in Mont on top", engine: "deterministic" });
+      s.push({ tool: "render.text", purpose: `Render headline/CTA in ${b.text_overlay.font === "mont" ? "Mont" : "Manrope"} on top`, engine: "deterministic" });
       break;
     case "add_logo":
       s.push({ tool: "render.logo", purpose: "Place official logo file (highest-contrast variant)", engine: "deterministic" });
@@ -111,7 +111,7 @@ export function toolSteps(b: Brief): ProductionPlan["steps"] {
   s.push(...core.filter(() => !overlayOps.includes(op)), ...pre);
   if (b.logo.enabled || op === "add_logo") s.push({ tool: "render.logo", purpose: "Place official logo (highest-contrast variant)", engine: "deterministic" });
   const t = b.text_overlay;
-  if (op === "add_text" || t.headline.trim() || t.cta.trim()) s.push({ tool: "render.text", purpose: "Render headline/CTA in Mont", engine: "deterministic" });
+  if (op === "add_text" || t.headline.trim() || t.cta.trim()) s.push({ tool: "render.text", purpose: `Render headline/CTA in ${b.text_overlay.font === "mont" ? "Mont" : "Manrope"}`, engine: "deterministic" });
   s.push({ tool: `encode.${b.output.format}`, purpose: `Export ${b.output.format.toUpperCase()} (${b.output.quality})`, engine: "deterministic" });
   s.push({ tool: "qa.checks", purpose: "Technical quality checks", engine: "deterministic" });
   return s;

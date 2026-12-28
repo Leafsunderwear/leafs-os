@@ -30,7 +30,7 @@ export const BRAND_RULES: BrandRule[] = [
 
   { id: "color.palette", group: "Color", rule: "Use only Leafs Green #005c28 (brand), Midnight Black #1a1a1a (text) and Pure White #ffffff (background). The palette is intentionally minimal.", status: "confirmed", scopes: ["all"], source: "p.7" },
 
-  { id: "type.font", group: "Typography", rule: "Use Mont (Light, Regular, Bold) for all brand communications.", status: "confirmed", scopes: ["website", "ads", "email", "social", "video"], source: "p.8, p.13" },
+  { id: "type.font", group: "Typography", rule: "Manrope for text in images, ads and video (default); Mont (Light, Regular, Bold) is the website font and is used in images only when the design asks for it.", status: "confirmed", scopes: ["website", "ads", "email", "social", "video"], source: "p.8, p.13" },
   { id: "type.consistency", group: "Typography", rule: "Keep font weights, spacing and hierarchy consistent across touchpoints.", status: "confirmed", scopes: ["website", "ads", "email", "social"], source: "p.13" },
 
   { id: "logo.versions", group: "Logo", rule: "Two approved logo versions: white on Leafs Green, Midnight Black on white. Always use the version with the highest contrast.", status: "confirmed", scopes: ["all"], source: "p.5–6" },

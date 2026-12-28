@@ -104,7 +104,7 @@ ${args.direction ? `- Extra direction from the user: ${args.direction}` : ""}
 ${args.customerQuotes.length ? `<customer_language>Real phrases from underwear reviews — use their pain points and wording as inspiration (never quote names):\n${args.customerQuotes.join("\n")}</customer_language>` : ""}
 
 ${PALETTE}
-Map the reference's colour roles onto this palette (e.g. their saturated backdrop → Leafs Green; their highlighted white panel → Pure White). The result must look unmistakably LEAFS: premium, minimal, calm, lots of whitespace (Apple/Dyson feel), typography in a clean geometric sans-serif like Mont (even if the reference uses a serif).
+Map the reference's colour roles onto this palette (e.g. their saturated backdrop → Leafs Green; their highlighted white panel → Pure White). The result must look unmistakably LEAFS: premium, minimal, calm, lots of whitespace (Apple/Dyson feel), typography in a clean modern sans-serif like Manrope (even if the reference uses a serif).
 
 Return ONLY JSON:
 {

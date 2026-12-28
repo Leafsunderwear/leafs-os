@@ -76,7 +76,7 @@ function defaultForm(mode: ProductionMode, typeId?: string, task?: QuickTask) {
     realism: "match_original" as Brief["realism"],
     language: "nl" as Brief["language"],
     adjustments: { brightness: 0, contrast: 0, saturation: 0, warmth: 0 },
-    text_overlay: { headline: "", subline: "", cta: "", position: "bottom_left", color: "auto" } as Brief["text_overlay"],
+    text_overlay: { headline: "", subline: "", cta: "", position: "bottom_left", color: "auto", font: "manrope" } as Brief["text_overlay"],
     logo: { enabled: false, variant: "auto", position: "top_left", scale: 14 } as Brief["logo"],
     output: { dimension_preset: "original", reframe_method: "smart_crop", format: "png", quality: "production", variation_count: 1 } as Brief["output"],
     ad: {
@@ -1114,6 +1114,18 @@ function QaRow({ q }: { q: Job["qa"][number] }) {
 
 type SetNested = <K extends "adjustments" | "text_overlay" | "logo" | "output">(k: K, patch: Partial<Form[K]>) => void;
 
+function FontSelect({ value, onChange }: { value: Form["text_overlay"]["font"]; onChange: (v: Form["text_overlay"]["font"]) => void }) {
+  return (
+    <div className="field">
+      <span className="label">Font</span>
+      <select className="select" value={value ?? "manrope"} onChange={(e) => onChange(e.target.value as Form["text_overlay"]["font"])}>
+        <option value="manrope">Manrope (default for images)</option>
+        <option value="mont">Mont (website font)</option>
+      </select>
+    </div>
+  );
+}
+
 function TextFields({ form, setNested, err }: { form: Form; setNested: SetNested; err?: React.ReactNode }) {
   const t = form.text_overlay;
   return (
@@ -1141,6 +1153,7 @@ function TextFields({ form, setNested, err }: { form: Form; setNested: SetNested
           </select>
         </div>
       </div>
+      <FontSelect value={t.font} onChange={(v) => setNested("text_overlay", { font: v })} />
       <div className="field">
         <span className="label">Text position</span>
         <select className="select" value={t.position} onChange={(e) => setNested("text_overlay", { position: e.target.value as Form["text_overlay"]["position"] })}>
@@ -1390,6 +1403,7 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
                 <input className="input" placeholder="Headline (leave empty = AI writes it)" value={t.headline} onChange={(e) => setText({ headline: e.target.value })} />
                 <input className="input" placeholder="Small line (e.g. 30 dagen retour)" value={ad.proof_line} onChange={(e) => setAd({ proof_line: e.target.value })} />
                 <input className="input" placeholder="CTA (e.g. Shop nu)" value={t.cta} onChange={(e) => setText({ cta: e.target.value })} />
+                <FontSelect value={t.font} onChange={(v) => setText({ font: v })} />
               </div>
             </details>
           </Step>
@@ -1479,6 +1493,7 @@ function AdFields({ form, setForm, refAd, setRefAd, isRevision, err, ideaMode, s
               <input type="checkbox" checked={ad.ai_copy} disabled={!claudeOn} onChange={(e) => setAd({ ai_copy: e.target.checked })} />
               <span>AI fills empty fields when creating</span>
             </label>
+            <FontSelect value={t.font} onChange={(v) => setText({ font: v })} />
             {copyErr && <div className="alert alert-fail small">{copyErr}</div>}
           </Step>
 

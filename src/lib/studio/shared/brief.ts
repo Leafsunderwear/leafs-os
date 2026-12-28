@@ -36,6 +36,8 @@ export const TextOverlaySchema = z.object({
   cta: z.string().max(40).default(""),
   position: z.enum(POSITIONS).default("bottom_left"),
   color: z.enum(["auto", "midnight_black", "pure_white", "leafs_green"]).default("auto"),
+  /** Manrope for most images and ads; Mont (the website font) when an image asks for it. */
+  font: z.enum(["manrope", "mont"]).default("manrope"),
 });
 
 export const LogoOverlaySchema = z.object({

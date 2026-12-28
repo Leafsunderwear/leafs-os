@@ -5,7 +5,14 @@ import { BRAND_COLORS } from "../../shared/brand";
 
 /** Font family name matching the font file pango loads. */
 export function fontFamily(fontfile?: string) {
+  if (fontfile && /manrope/i.test(fontfile)) return "Manrope";
   return fontfile && /montserrat/i.test(fontfile) ? "Montserrat" : "Mont";
+}
+
+/** The bundled Manrope comes as separate weight files: pick the bold file for bold text. */
+export function fontFileFor(fontfile: string | undefined, bold: boolean) {
+  if (!fontfile || !/Manrope_400Regular\.ttf$/.test(fontfile)) return fontfile;
+  return bold ? fontfile.replace("Manrope_400Regular.ttf", "Manrope_700Bold.ttf") : fontfile;
 }
 
 // Exact, reproducible pixel operations. No AI, no API keys.
@@ -242,7 +249,7 @@ export async function addText(
       text: {
         text: `<span foreground="${hex}" font_weight="${weight}">${markup}</span>`,
         font: `${fontFamily(fontfile)} ${size}px`,
-        fontfile,
+        fontfile: fontFileFor(fontfile, weight === "bold"),
         width: boxW,
         rgba: true,
         dpi: 72,
@@ -262,7 +269,7 @@ export async function addText(
       text: {
         text: `<span foreground="${BRAND_COLORS.pure_white.hex}" font_weight="bold">${esc(t.cta.trim())}</span>`,
         font: `${fontFamily(fontfile)} ${size}px`,
-        fontfile,
+        fontfile: fontFileFor(fontfile, true),
         rgba: true,
         dpi: 72,
       },
