@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { BriefSchema } from "@/lib/studio/shared/brief";
 import { logoIntent } from "@/lib/studio/server/logo-intent";
 import { wantsEditOfReference } from "@/lib/studio/server/edit-intent";
+import { productsFromInstructions } from "@/lib/studio/server/product-intent";
 import { mutate, newId, read } from "@/lib/studio/server/store";
 import { startJob } from "@/lib/studio/server/jobs";
 import { studio } from "@/lib/studio/server/guard";
@@ -48,7 +49,10 @@ export async function POST(req: Request) {
     brief.production_mode = "edit_existing";
     brief.editing_operation = "custom_edit";
     brief.creative_type = "photo.custom_photo_editing_request";
-    brief.product_ids = []; // never paint a LEAFS boxer into someone's existing image
+    brief.product_ids = productsFromInstructions(brief.instructions); // only when the LEAFS boxer is asked for
+  }
+  if (brief.editing_operation !== "ad_layout" && brief.product_ids.length === 0) {
+    brief.product_ids = productsFromInstructions(brief.instructions);
   }
   // "With the logo": the app places the official logo file; the image model must not draw one.
   if (brief.editing_operation !== "ad_layout") {

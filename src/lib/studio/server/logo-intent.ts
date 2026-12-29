@@ -26,7 +26,9 @@ export interface LogoIntent {
 
 export function logoIntent(instructions: string): LogoIntent {
   const sentences = instructions.split(/(?<=[.!?\n])\s+|\s+(?:en|and)\s+(?=(?:zet|plaats|voeg|add|put|place|haal|verwijder|maak|make|remove)\b)/i).map((s) => s.trim()).filter(Boolean);
-  const logoParts = sentences.filter((s) => LOGO.test(s));
+  // "the right logo on the waistband" is about the product itself, not the logo overlay.
+  const ON_PRODUCT = /waistband|tailleband|taille|band\b|boxer|onderbroek|ondergoed|product|stof|label/i;
+  const logoParts = sentences.filter((s) => LOGO.test(s) && !ON_PRODUCT.test(s));
   if (!logoParts.length) return { wanted: false, logoOnly: false, rest: instructions };
   // "Remove the fake logo" is still an image edit; only adding/placing goes to the logo overlay.
   const removal = logoParts.filter((s) => /verwijder|weghalen|haal .*weg|remove|delete|get rid/i.test(s));

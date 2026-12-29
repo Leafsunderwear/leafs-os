@@ -4,6 +4,7 @@ import { read } from "@/lib/studio/server/store";
 import { startJob } from "@/lib/studio/server/jobs";
 import { studio } from "@/lib/studio/server/guard";
 import { logoIntent } from "@/lib/studio/server/logo-intent";
+import { productsFromInstructions } from "@/lib/studio/server/product-intent";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -70,6 +71,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         additional_instructions: [String(merged.additional_instructions ?? ""), "Do not draw any logo or brand-name lettering; the official logo is placed afterwards. Keep the boxer's own waistband print as it is."].filter(Boolean).join(" "),
       });
     }
+  }
+  // "Make it the LEAFS boxer" needs the LEAFS product photos as reference.
+  if (merged.editing_operation !== "ad_layout" && !(merged.product_ids as string[] | undefined)?.length) {
+    const ids = productsFromInstructions(String(merged.instructions ?? ""));
+    if (ids.length) merged.product_ids = ids;
   }
   const parsed = BriefSchema.safeParse(merged);
   if (!parsed.success) {
