@@ -60,6 +60,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   // "Put the logo on it": place the official logo file instead of letting the AI draw one.
   const intent = logoIntent(String(merged.instructions ?? ""));
+  // "Het logo mag weg": stop placing the logo overlay in this and later versions.
+  if (intent.removeOverlay) merged.logo = { ...(merged.logo as NonNullable<typeof merged.logo>), enabled: false };
   if (intent.wanted) {
     const logo = { ...(merged.logo as object), enabled: true, ...(intent.position ? { position: intent.position } : {}) };
     if (intent.logoOnly) {

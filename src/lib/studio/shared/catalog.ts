@@ -410,6 +410,13 @@ export const POSITION_LABEL: Record<Position, string> = {
   bottom_right: "Bottom right",
 };
 
+/** How the LEAFS boxer is built: sent with every image prompt that shows the product. */
+export const LEAFS_BOXER_CONSTRUCTION =
+  "LEAFS boxer construction: (1) soft elastic waistband with the 'Leafs.' wordmark printed in light grey at the front centre; " +
+  "(2) a front pouch exactly as in the product reference photos; " +
+  "(3) an anti-chafe panel: a separate, smooth piece of fabric between the legs directly below the pouch that continues along the inner side of both legs, with clear seams where it joins the leg fabric (same colour as the boxer); " +
+  "(4) mid-length legs with clean hemmed openings.";
+
 export const PRODUCTS = [
   { id: "boxer_green", label: "LEAFS Boxer — Green", note: "" },
   { id: "boxer_black", label: "LEAFS Boxer — Black", note: "Black panel on black variant" },

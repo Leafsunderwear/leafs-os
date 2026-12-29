@@ -1,5 +1,5 @@
 import "server-only";
-import { getOperation, getCreativeType, PROTECTED_ELEMENTS, STYLE_LABEL } from "../shared/catalog";
+import { getOperation, getCreativeType, PROTECTED_ELEMENTS, STYLE_LABEL, LEAFS_BOXER_CONSTRUCTION } from "../shared/catalog";
 import type { Brief } from "../shared/brief";
 import { rulesFor, scopesForUse, BRAND_RULES } from "../shared/brand";
 import type { ProductionPlan } from "../shared/models";
@@ -132,7 +132,8 @@ export function ruleBasedPrompt(b: Brief) {
     `Style: ${b.style === "leafs_default" ? "premium photography" : STYLE_LABEL[b.style]}, minimal, clean natural lighting, lots of negative space, no busy decoration.`,
     "Colors: neutral and natural (white, light grey, warm off-white, natural materials) unless the instructions name a color. No green background, green tint or green set unless explicitly requested.",
     b.realism === "match_original" ? "Match the original photo's lighting, perspective and grain. Change only what the instructions ask for." : `Realism: ${b.realism}.`,
-    b.product_ids.length ? "The LEAFS boxer briefs must match the product reference photos exactly: same cut, fabric color, waistband print and front pouch seam. Use the reference photos only for the product itself: do not copy their background, set or lighting." : "",
+    b.product_ids.length ? "The LEAFS boxer briefs must match the product reference photos exactly: same cut, fabric color, waistband print, front pouch seam and anti-chafe panel. Use the reference photos only for the product itself: do not copy their background, set or lighting." : "",
+    b.product_ids.length || /\b(leafs|anti[- ]?chafe|panel)\b/i.test(`${b.instructions} ${b.additional_instructions ?? ""}`) ? LEAFS_BOXER_CONSTRUCTION : "",
     "LEAFS is a men's underwear brand name — do not add leaves, plants or foliage unless explicitly requested.",
     b.production_mode === "create_new" && b.editing_operation === "generate_image"
       ? "No text, no watermarks, no extra logos."
