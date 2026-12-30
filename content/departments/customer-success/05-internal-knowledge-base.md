@@ -13,7 +13,7 @@ source: https://app.notion.com/p/3b3a9e86d02880238f6ffda155a96fb6
 | --- | --- |
 | Free shipping threshold | **TO CONFIRM.** The website currently shows different amounts. Check what checkout shows for the order. The 7-pack and 15-pack always ship free |
 | Processing and delivery time | **TO CONFIRM.** The website currently shows 6–8 and 6–9 working days after shipping. Use the actual tracking instead of quoting a number |
-| OEKO-TEX certificate details | **TO CONFIRM.** Don't share details yet |
+| Certification | The current stock is **not** OEKO-TEX certified. Only say the fabric is tested for harmful substances |
 
 ## Shipping
 

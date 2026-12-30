@@ -14,7 +14,7 @@ The **LEAFS Bamboe Boxer Brief** is a men's boxer brief designed for all-day com
 - **95% bamboo viscose, 5% elastane** (spandex).
 - Soft, smooth, breathable and moisture-wicking.
 - Never call it "100% bamboo". It is viscose made from bamboo, not raw bamboo fibre.
-- OEKO-TEX: our supplier states the fabric is OEKO-TEX certified. **TO CONFIRM:** certificate details. Until confirmed, don't share certificate numbers or details.
+- The fabric is tested for harmful substances. The current stock is **not** OEKO-TEX certified: never call it OEKO-TEX or "certified".
 
 ## Features (and how to explain them)
 
